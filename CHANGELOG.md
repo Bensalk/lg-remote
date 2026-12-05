@@ -1,5 +1,22 @@
 # Changelog
 
+## 2.0
+- Completely new app, rebuilt as a real Android app. The old web page version is gone.
+- Fixed connecting and pairing, so it now works with newer LG TVs that only accept secure connections
+- Finds your TV on the Wi-Fi automatically. You can still type the IP address if you prefer.
+- Magic Remote style remote: power, volume and channel rockers, round arrow pad with OK, Back, Home, Exit, quick settings, guide, media keys, colour keys and a number pad. Hold to repeat.
+- Touchpad with tap to click and a scroll strip, like the Magic Remote wheel
+- Point with phone: move your phone to aim the TV pointer
+- Type on the TV with your phone's keyboard, live as you type
+- Voice typing with the mic button
+- Shows the apps installed on your TV with their icons, plus your real inputs (HDMI). Long-press an app to pin it to the remote.
+- Channel list with search
+- Switch the TV on from the phone
+- The phone's volume buttons control the TV volume
+- Remote in the notification bar, and a home-screen widget
+- Screen off (sound only) and screen on
+- Works with more than one TV
+
 ## 1.1
 - Completely redesigned remote to match the LG ThinQ app style
 - Large circular D-pad ring with OK centre button

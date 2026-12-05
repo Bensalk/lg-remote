@@ -103,6 +103,8 @@ class TvConnection(private val http: OkHttpClient, val host: String) {
         while (true) {
             val message = handshake.receive()
             if (message.optString("id") == id) return message
+            // Some TVs answer "hello" without echoing the id.
+            if (id == Handshake.HELLO_ID && message.optString("type") == "hello") return message
         }
     }
 
@@ -145,7 +147,8 @@ class TvConnection(private val http: OkHttpClient, val host: String) {
         }
         val id = message.optString("id")
         when {
-            id == Handshake.HELLO_ID || id == Handshake.REGISTER_ID -> handshake.trySend(message)
+            id == Handshake.HELLO_ID || id == Handshake.REGISTER_ID ||
+                message.optString("type") == "hello" -> handshake.trySend(message)
             pending.containsKey(id) -> pending.remove(id)?.complete(message)
             subscriptions.containsKey(id) -> {
                 if (message.optString("type") != "error") {
