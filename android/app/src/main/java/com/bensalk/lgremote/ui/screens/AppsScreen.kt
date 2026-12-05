@@ -66,6 +66,8 @@ fun AppsScreen() {
     }
 
     val apps = state.apps.filter { query.isBlank() || it.title.contains(query.trim(), ignoreCase = true) }
+    val recentIds = remember(state.connected) { TvManager.recentApps() }
+    val recentApps = remember(recentIds, state.apps) { recentIds.mapNotNull { id -> state.apps.find { it.id == id } } }
 
     LazyVerticalGrid(
         columns = GridCells.Adaptive(88.dp),
@@ -74,6 +76,28 @@ fun AppsScreen() {
         horizontalArrangement = Arrangement.spacedBy(10.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
+        if (recentApps.isNotEmpty()) {
+            item(span = { GridItemSpan(maxLineSpan) }) {
+                Text("Recent", color = Lg.Text, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+            }
+            items(recentApps, key = { "recent_" + it.id }) { app ->
+                Column(
+                    Modifier
+                        .combinedClickable(
+                            onClick = { view.tick(haptics); TvManager.launch(app.id) },
+                            onLongClick = { view.tick(haptics); TvManager.togglePin(app.id) },
+                        )
+                        .padding(4.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    TvIcon(app.icon, app.title, Modifier.size(72.dp))
+                    Spacer(Modifier.height(6.dp))
+                    Text(app.title, color = Lg.Text, fontSize = 12.sp, maxLines = 2,
+                        overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center)
+                }
+            }
+        }
+
         if (state.inputs.isNotEmpty()) {
             item(span = { GridItemSpan(maxLineSpan) }) {
                 Text("Inputs", color = Lg.Text, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)

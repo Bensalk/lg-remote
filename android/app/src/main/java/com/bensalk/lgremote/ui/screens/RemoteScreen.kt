@@ -7,6 +7,7 @@ import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -30,6 +31,8 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.VolumeOff
 import androidx.compose.material.icons.automirrored.filled.VolumeUp
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.ArrowDropDown
+import androidx.compose.material.icons.filled.Bedtime
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.FastForward
 import androidx.compose.material.icons.filled.FastRewind
@@ -45,9 +48,12 @@ import androidx.compose.material.icons.filled.Remove
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.SettingsInputHdmi
 import androidx.compose.material.icons.filled.Stop
+import androidx.compose.material.icons.filled.Tv
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
@@ -83,6 +89,8 @@ fun RemoteScreen() {
     val settings by TvManager.settings.collectAsState()
     var showNumbers by remember { mutableStateOf(false) }
     var showInputs by remember { mutableStateOf(false) }
+    var showTvSwitcher by remember { mutableStateOf(false) }
+    var showSleepTimer by remember { mutableStateOf(false) }
     val voice = rememberVoiceTyping()
 
     Column(
@@ -92,7 +100,37 @@ fun RemoteScreen() {
             .padding(horizontal = 22.dp, vertical = 14.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        // Top row: power, numbers, input, quick settings
+        // TV name / switcher chip
+        val savedTvs = remember { TvManager.savedTvs() }
+        if (savedTvs.size > 1 || state.tvName != null) {
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .background(Lg.Surface, RoundedCornerShape(12.dp))
+                    .padding(horizontal = 14.dp, vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Icon(Icons.Filled.Tv, null, tint = Lg.Accent, modifier = Modifier.size(16.dp))
+                Spacer(Modifier.width(8.dp))
+                Text(
+                    state.tvName ?: state.host ?: "No TV",
+                    color = Lg.Text,
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.Medium,
+                    modifier = Modifier.weight(1f),
+                )
+                if (savedTvs.size > 1) {
+                    Icon(
+                        Icons.Filled.ArrowDropDown, "Switch TV",
+                        tint = Lg.Dim,
+                        modifier = Modifier.size(20.dp).clickable { showTvSwitcher = true },
+                    )
+                }
+            }
+            Spacer(Modifier.height(10.dp))
+        }
+
+        // Top row: power, numbers, input, sleep, quick settings
         Row(
             Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
@@ -108,6 +146,12 @@ fun RemoteScreen() {
                     TvManager.refreshInputs()
                     showInputs = true
                 })
+                IconKey(
+                    Icons.Filled.Bedtime,
+                    if (state.sleepTimerMinutes != null) "Sleep: ${state.sleepTimerMinutes}m" else "Sleep timer",
+                    { showSleepTimer = true },
+                    tint = if (state.sleepTimerMinutes != null) Lg.Accent else Lg.Text,
+                )
                 IconKey(Icons.Filled.Settings, "Quick settings", { TvManager.button("MENU") })
             }
         }
@@ -224,6 +268,8 @@ fun RemoteScreen() {
 
     if (showNumbers) NumberPadSheet { showNumbers = false }
     if (showInputs) InputsSheet { showInputs = false }
+    if (showSleepTimer) SleepTimerSheet { showSleepTimer = false }
+    if (showTvSwitcher) TvSwitcherSheet { showTvSwitcher = false }
 }
 
 /** Big round arrow pad with OK in the middle. Hold an arrow to repeat. */
@@ -403,6 +449,81 @@ private fun InputRow(title: String, subtitle: String, active: Boolean, onClick: 
             Column {
                 Text(title, color = Lg.Text, fontSize = 15.sp, fontWeight = FontWeight.Medium)
                 Text(subtitle, color = Lg.Dim, fontSize = 12.sp)
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun SleepTimerSheet(onDismiss: () -> Unit) {
+    val state by TvManager.state.collectAsState()
+    val options = listOf(30, 60, 90, 120)
+    ModalBottomSheet(onDismissRequest = onDismiss, containerColor = Lg.Surface) {
+        Column(Modifier.padding(horizontal = 20.dp).padding(bottom = 36.dp)) {
+            Text("Sleep timer", color = Lg.Text, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+            Spacer(Modifier.height(6.dp))
+            Text("TV turns off automatically after the set time.", color = Lg.Dim, fontSize = 13.sp)
+            Spacer(Modifier.height(16.dp))
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                options.forEach { mins ->
+                    FilterChip(
+                        selected = state.sleepTimerMinutes == mins,
+                        onClick = { TvManager.setSleepTimer(mins); onDismiss() },
+                        label = { Text("${mins}m") },
+                        modifier = Modifier.weight(1f),
+                        colors = FilterChipDefaults.filterChipColors(
+                            selectedContainerColor = Lg.Accent,
+                            selectedLabelColor = Lg.Bg,
+                        ),
+                    )
+                }
+            }
+            if (state.sleepTimerMinutes != null) {
+                Spacer(Modifier.height(12.dp))
+                RemoteKey(
+                    { TvManager.cancelSleepTimer(); onDismiss() },
+                    Modifier.fillMaxWidth().height(52.dp),
+                    label = "Cancel timer",
+                    shape = RoundedCornerShape(14.dp),
+                    color = Lg.Key,
+                ) { Text("Cancel timer (${state.sleepTimerMinutes}m remaining)", color = Lg.Text, fontSize = 15.sp) }
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun TvSwitcherSheet(onDismiss: () -> Unit) {
+    val state by TvManager.state.collectAsState()
+    val tvs = remember { TvManager.savedTvs() }
+    ModalBottomSheet(onDismissRequest = onDismiss, containerColor = Lg.Surface) {
+        Column(Modifier.padding(horizontal = 20.dp).padding(bottom = 36.dp)) {
+            Text("Switch TV", color = Lg.Text, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+            Spacer(Modifier.height(12.dp))
+            tvs.forEach { tv ->
+                val current = tv.host == state.host
+                RemoteKey(
+                    onClick = { if (!current) TvManager.connect(tv.host, tv.name); onDismiss() },
+                    modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp).height(60.dp),
+                    label = tv.name,
+                    shape = RoundedCornerShape(14.dp),
+                    color = if (current) Lg.Accent.copy(alpha = 0.15f) else Lg.Key,
+                ) {
+                    Row(
+                        Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Box(Modifier.size(10.dp).background(if (current) Lg.Green else Lg.Faint, CircleShape))
+                        Spacer(Modifier.width(14.dp))
+                        Column(Modifier.weight(1f)) {
+                            Text(tv.name, color = Lg.Text, fontSize = 15.sp, fontWeight = FontWeight.Medium)
+                            Text(tv.host, color = Lg.Dim, fontSize = 12.sp)
+                        }
+                        if (current) Text("Connected", color = Lg.Accent, fontSize = 12.sp)
+                    }
+                }
             }
         }
     }

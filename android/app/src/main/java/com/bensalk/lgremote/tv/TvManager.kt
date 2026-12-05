@@ -7,6 +7,7 @@ import com.bensalk.lgremote.data.UiSettings
 import com.bensalk.lgremote.extras.RemoteNotification
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.delay
@@ -45,6 +46,7 @@ object TvManager {
 
     @Volatile private var conn: TvConnection? = null
     @Volatile private var initialized = false
+    private var sleepTimerJob: Job? = null
 
     fun init(context: Context) {
         if (initialized) return
@@ -172,6 +174,11 @@ object TvManager {
             val prop = c.request("com.webos.service.tv.systemproperty/getSystemInfo")
             val serial = prop.optString("serialNumber").ifBlank { null }
             if (serial != null) _state.update { it.copy(deviceSerial = serial) }
+        } catch (ignored: Exception) { }
+        try {
+            val so = c.request("audio/getSoundOutput")
+            val output = so.optString("soundOutput").ifBlank { null }
+            if (output != null) _state.update { it.copy(soundOutput = output) }
         } catch (ignored: Exception) { }
 
         // Learn the TV's network address so the phone can switch it on later.
@@ -355,7 +362,10 @@ object TvManager {
     fun play() = button("PLAY")
     fun pause() = button("PAUSE")
 
-    fun launch(appId: String) = cmd { c -> c.request("system.launcher/launch", JSONObject().put("id", appId)) }
+    fun launch(appId: String) = cmd { c ->
+        c.request("system.launcher/launch", JSONObject().put("id", appId))
+        prefs.addRecentApp(appId)
+    }
 
     fun switchInput(input: TvInput) = cmd { c ->
         try {
@@ -489,6 +499,61 @@ object TvManager {
             "pause" -> exec { c -> if (!c.button("PAUSE")) fallback(c, "PAUSE") }
         }
     }
+
+    // ---------------------------------------------------------------- picture / audio
+
+    /** Set picture mode: "vivid", "standard", "cinema", "sport", "game". */
+    fun setPictureMode(mode: String) = cmd { c ->
+        c.request(
+            "com.webos.settingsservice/setSystemSettings",
+            JSONObject().put("category", "picture").put("settings", JSONObject().put("pictureMode", mode)),
+        )
+    }
+
+    /** Set backlight level 0–100. */
+    fun setBacklight(level: Int) = cmd { c ->
+        c.request(
+            "com.webos.settingsservice/setSystemSettings",
+            JSONObject().put("category", "picture").put("settings", JSONObject().put("backlight", level.toString())),
+        )
+    }
+
+    /** Switch sound output: "tv_speaker", "bluetooth_soundbar", "optical", "external_arc". */
+    fun setSoundOutput(output: String) = cmd { c ->
+        c.request("audio/setSoundOutput", JSONObject().put("output", output))
+        _state.update { it.copy(soundOutput = output) }
+    }
+
+    // ---------------------------------------------------------------- sleep timer
+
+    /** Schedule the TV to turn off after [minutes]. Pass 0 to cancel. */
+    fun setSleepTimer(minutes: Int) {
+        sleepTimerJob?.cancel()
+        sleepTimerJob = null
+        if (minutes <= 0) {
+            _state.update { it.copy(sleepTimerMinutes = null) }
+            return
+        }
+        _state.update { it.copy(sleepTimerMinutes = minutes) }
+        sleepTimerJob = scope.launch {
+            delay(minutes * 60_000L)
+            exec { c -> c.request("system/turnOff") }
+            _state.update { it.copy(sleepTimerMinutes = null) }
+        }
+        say("TV will turn off in $minutes min")
+    }
+
+    fun cancelSleepTimer() = setSleepTimer(0)
+
+    // ---------------------------------------------------------------- favourite channels
+
+    fun favouriteChannels(): Set<String> = prefs.favouriteChannels()
+
+    fun toggleFavouriteChannel(id: String) = prefs.toggleFavouriteChannel(id)
+
+    // ---------------------------------------------------------------- recent apps
+
+    fun recentApps(): List<String> = prefs.recentApps()
 
     // ---------------------------------------------------------------- settings
 

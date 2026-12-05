@@ -20,6 +20,8 @@ import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.Star
+import androidx.compose.material.icons.outlined.StarOutline
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.OutlinedTextField
@@ -29,6 +31,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.mutableStateSetOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -46,6 +49,7 @@ import com.bensalk.lgremote.ui.theme.Lg
 fun ChannelsScreen() {
     val state by TvManager.state.collectAsState()
     var query by remember { mutableStateOf("") }
+    val favourites = remember { mutableStateSetOf<String>().also { it.addAll(TvManager.favouriteChannels()) } }
 
     LaunchedEffect(state.connected) {
         if (state.connected && !state.channelsLoaded) TvManager.loadChannels()
@@ -54,6 +58,7 @@ fun ChannelsScreen() {
     val channels = state.channels.filter {
         query.isBlank() || it.name.contains(query.trim(), ignoreCase = true) || it.number.startsWith(query.trim())
     }
+    val favChannels = if (query.isBlank()) state.channels.filter { it.id in favourites } else emptyList()
 
     LazyColumn(
         Modifier.fillMaxSize(),
@@ -91,33 +96,50 @@ fun ChannelsScreen() {
                 }
             }
         }
-        items(channels, key = { it.id }) { channel ->
-            val current = channel.id == state.currentChannelId
-            Row(
-                Modifier
-                    .fillMaxWidth()
-                    .background(if (current) Lg.Key else Lg.Surface, RoundedCornerShape(14.dp))
-                    .clickable { TvManager.openChannel(channel) }
-                    .padding(horizontal = 16.dp, vertical = 14.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text(
-                    channel.number,
-                    color = if (current) Lg.Accent else Lg.Dim,
-                    fontSize = 15.sp,
-                    fontWeight = FontWeight.Bold,
-                    modifier = Modifier.width(64.dp),
-                )
-                Text(
-                    channel.name,
-                    color = Lg.Text,
-                    fontSize = 15.sp,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f),
-                )
-                if (current) Text("Watching", color = Lg.Accent, fontSize = 12.sp)
+        if (favChannels.isNotEmpty()) {
+            item {
+                Text("Favourites", color = Lg.Accent, fontSize = 13.sp,
+                    fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(bottom = 2.dp))
             }
+            items(favChannels, key = { "fav_" + it.id }) { channel ->
+                ChannelRow(channel, channel.id == state.currentChannelId, true) {
+                    val nowFav = TvManager.toggleFavouriteChannel(channel.id)
+                    if (nowFav) favourites.add(channel.id) else favourites.remove(channel.id)
+                }
+            }
+            item { Text("All channels", color = Lg.Accent, fontSize = 13.sp,
+                fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 8.dp, bottom = 2.dp)) }
+        }
+        items(channels, key = { "ch_" + it.id }) { channel ->
+            ChannelRow(channel, channel.id == state.currentChannelId, channel.id in favourites) {
+                val nowFav = TvManager.toggleFavouriteChannel(channel.id)
+                if (nowFav) favourites.add(channel.id) else favourites.remove(channel.id)
+            }
+        }
+    }
+}
+
+@Composable
+private fun ChannelRow(channel: com.bensalk.lgremote.tv.TvChannel, current: Boolean, fav: Boolean, onToggleFav: () -> Unit) {
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .background(if (current) Lg.Key else Lg.Surface, RoundedCornerShape(14.dp))
+            .clickable { TvManager.openChannel(channel) }
+            .padding(start = 16.dp, top = 14.dp, bottom = 14.dp, end = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(channel.number, color = if (current) Lg.Accent else Lg.Dim, fontSize = 15.sp,
+            fontWeight = FontWeight.Bold, modifier = Modifier.width(64.dp))
+        Text(channel.name, color = Lg.Text, fontSize = 15.sp, maxLines = 1,
+            overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+        if (current) Text("Watching", color = Lg.Accent, fontSize = 12.sp)
+        IconButton(onClick = onToggleFav) {
+            Icon(
+                if (fav) Icons.Filled.Star else Icons.Outlined.StarOutline,
+                "Favourite",
+                tint = if (fav) Lg.Amber else Lg.Faint,
+            )
         }
     }
 }

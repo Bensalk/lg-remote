@@ -21,6 +21,12 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Slider
@@ -31,6 +37,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -117,6 +124,16 @@ fun SettingsScreen(onBack: () -> Unit, onAddTv: () -> Unit) {
             "Works while this app is open and connected.",
             settings.volumeKeys,
         ) { on -> TvManager.updateSettings { it.copy(volumeKeys = on) } }
+        Toggle(
+            "Keep screen on",
+            "Prevents the phone screen from dimming while the remote is open.",
+            settings.keepScreenOn,
+        ) { on -> TvManager.updateSettings { it.copy(keepScreenOn = on) } }
+        Toggle(
+            "Landscape mode on touchpad",
+            "Rotate the touchpad tab to landscape for a wider surface.",
+            settings.landscapeTouchpad,
+        ) { on -> TvManager.updateSettings { it.copy(landscapeTouchpad = on) } }
 
         Text("Pointer speed", color = Lg.Text, fontSize = 15.sp, modifier = Modifier.padding(top = 14.dp))
         Slider(
@@ -150,6 +167,62 @@ fun SettingsScreen(onBack: () -> Unit, onAddTv: () -> Unit) {
                 "It's in the TV's settings under General or Connection, depending on the model. " +
                 "Then connect once while the TV is on.",
         )
+
+        // TV picture/sound settings — only when connected
+        if (state.connected) {
+            Section("Picture & Sound")
+
+            Text("Backlight", color = Lg.Text, fontSize = 15.sp, modifier = Modifier.padding(top = 4.dp))
+            var backlight by remember { mutableFloatStateOf(80f) }
+            Slider(
+                value = backlight,
+                onValueChange = { backlight = it },
+                onValueChangeFinished = { TvManager.setBacklight(backlight.toInt()) },
+                valueRange = 0f..100f,
+                colors = SliderDefaults.colors(thumbColor = Lg.Accent, activeTrackColor = Lg.Accent),
+            )
+
+            Text("Picture mode", color = Lg.Text, fontSize = 15.sp, modifier = Modifier.padding(top = 8.dp, bottom = 4.dp))
+            val pictureModes = listOf("vivid" to "Vivid", "standard" to "Standard", "cinema" to "Cinema", "sport" to "Sport", "game" to "Game")
+            LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                items(pictureModes) { (id, label) ->
+                    FilterChip(
+                        selected = false,
+                        onClick = { TvManager.setPictureMode(id) },
+                        label = { Text(label, fontSize = 13.sp) },
+                        colors = FilterChipDefaults.filterChipColors(
+                            containerColor = Lg.Surface,
+                            labelColor = Lg.Text,
+                            selectedContainerColor = Lg.Accent,
+                            selectedLabelColor = Lg.Bg,
+                        ),
+                    )
+                }
+            }
+
+            Text("Sound output", color = Lg.Text, fontSize = 15.sp, modifier = Modifier.padding(top = 8.dp, bottom = 4.dp))
+            val soundOutputs = listOf(
+                "tv_speaker" to "TV Speaker",
+                "bluetooth_soundbar" to "Bluetooth",
+                "optical" to "Optical",
+                "external_arc" to "HDMI ARC",
+            )
+            LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                items(soundOutputs) { (id, label) ->
+                    FilterChip(
+                        selected = state.soundOutput == id,
+                        onClick = { TvManager.setSoundOutput(id) },
+                        label = { Text(label, fontSize = 13.sp) },
+                        colors = FilterChipDefaults.filterChipColors(
+                            containerColor = Lg.Surface,
+                            labelColor = Lg.Text,
+                            selectedContainerColor = Lg.Accent,
+                            selectedLabelColor = Lg.Bg,
+                        ),
+                    )
+                }
+            }
+        }
 
         // Device information — only shown when connected and info is available
         if (state.connected && (state.deviceModel != null || state.deviceWebOs != null)) {

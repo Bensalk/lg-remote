@@ -1,5 +1,16 @@
 # Changelog
 
+## 2.6
+- Quick TV switcher — tap the TV name chip on the remote to switch between saved TVs
+- Sleep timer — tap the moon icon on the remote to turn the TV off after 30, 60, 90, or 120 minutes
+- Backlight slider in Settings (shown when connected)
+- Picture mode selector in Settings — Vivid, Standard, Cinema, Sport, Game
+- Sound output switcher in Settings — TV Speaker, Bluetooth, Optical, HDMI ARC
+- Recently opened apps shown at the top of the Apps tab
+- Favourite channels — tap the star on any channel to pin it to the top of the Channels tab
+- Keep screen on setting — prevents the phone from dimming while the app is open
+- Landscape mode setting for the touchpad tab
+
 ## 2.5
 - Device information section in Settings: model number, webOS version, serial number, IP address (shown when connected)
 

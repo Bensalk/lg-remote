@@ -2,10 +2,15 @@ package com.bensalk.lgremote.ui
 
 import android.os.Bundle
 import android.view.KeyEvent
+import android.view.WindowManager
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.repeatOnLifecycle
 import com.bensalk.lgremote.tv.TvManager
 import com.bensalk.lgremote.ui.theme.LgTheme
+import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
 
@@ -14,6 +19,18 @@ class MainActivity : ComponentActivity() {
         TvManager.init(this)
         setContent {
             LgTheme { AppRoot() }
+        }
+        // Keep screen on while the setting is active
+        lifecycleScope.launch {
+            repeatOnLifecycle(Lifecycle.State.STARTED) {
+                TvManager.settings.collect { settings ->
+                    if (settings.keepScreenOn) {
+                        window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+                    } else {
+                        window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+                    }
+                }
+            }
         }
     }
 

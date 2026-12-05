@@ -17,6 +17,8 @@ data class UiSettings(
     val notificationRemote: Boolean = false,
     val pointerSpeed: Float = 1f,
     val pinnedApps: List<String> = DEFAULT_PINNED,
+    val keepScreenOn: Boolean = false,
+    val landscapeTouchpad: Boolean = false,
 ) {
     companion object {
         val DEFAULT_PINNED = listOf("netflix", "amazon", "youtube.leanback.v4")
@@ -95,6 +97,41 @@ class Prefs(context: Context) {
         val DEFAULT_PRESET_NAMES = listOf("Home", "Work", "Bedroom", "Living Room", "Wayanad", "Palakkad")
     }
 
+    // ── Recently opened apps ──────────────────────────────────────────────────
+
+    fun recentApps(): List<String> {
+        val raw = sp.getString("recentApps", null) ?: return emptyList()
+        return raw.split('\n').filter { it.isNotBlank() }
+    }
+
+    fun addRecentApp(appId: String) {
+        val updated = (listOf(appId) + recentApps().filter { it != appId }).take(5)
+        sp.edit().putString("recentApps", updated.joinToString("\n")).apply()
+    }
+
+    // ── Favourite channels ────────────────────────────────────────────────────
+
+    fun favouriteChannels(): Set<String> {
+        val raw = sp.getString("favChannels", null) ?: return emptySet()
+        return raw.split('\n').filter { it.isNotBlank() }.toSet()
+    }
+
+    /** Toggles the channel in/out of favourites and returns true if it's now a favourite. */
+    fun toggleFavouriteChannel(id: String): Boolean {
+        val favs = favouriteChannels().toMutableSet()
+        return if (id in favs) {
+            favs.remove(id)
+            sp.edit().putString("favChannels", favs.joinToString("\n")).apply()
+            false
+        } else {
+            favs.add(id)
+            sp.edit().putString("favChannels", favs.joinToString("\n")).apply()
+            true
+        }
+    }
+
+    // ── UI settings ───────────────────────────────────────────────────────────
+
     fun settings(): UiSettings = UiSettings(
         haptics = sp.getBoolean("haptics", true),
         volumeKeys = sp.getBoolean("volumeKeys", true),
@@ -102,6 +139,8 @@ class Prefs(context: Context) {
         pointerSpeed = sp.getFloat("pointerSpeed", 1f),
         pinnedApps = sp.getString("pinned", null)?.split('\n')?.filter { it.isNotBlank() }
             ?: UiSettings.DEFAULT_PINNED,
+        keepScreenOn = sp.getBoolean("keepScreenOn", false),
+        landscapeTouchpad = sp.getBoolean("landscapeTouchpad", false),
     )
 
     fun saveSettings(s: UiSettings) {
@@ -111,6 +150,8 @@ class Prefs(context: Context) {
             .putBoolean("notification", s.notificationRemote)
             .putFloat("pointerSpeed", s.pointerSpeed)
             .putString("pinned", s.pinnedApps.joinToString("\n"))
+            .putBoolean("keepScreenOn", s.keepScreenOn)
+            .putBoolean("landscapeTouchpad", s.landscapeTouchpad)
             .apply()
     }
 }

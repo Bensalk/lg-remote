@@ -1,6 +1,8 @@
 package com.bensalk.lgremote.ui.screens
 
+import android.app.Activity
 import android.content.Context
+import android.content.pm.ActivityInfo
 import android.hardware.Sensor
 import android.hardware.SensorEvent
 import android.hardware.SensorEventListener
@@ -92,6 +94,17 @@ fun TouchpadScreen() {
     var pointing by remember { mutableStateOf(false) }
     val mover = remember { Mover { x, y -> TvManager.move(x, y) } }
     val scroller = remember { Mover { _, y -> TvManager.scroll(y) } }
+
+    // Landscape orientation while this screen is visible (if the setting is on).
+    val activity = remember { context as? Activity }
+    DisposableEffect(settings.landscapeTouchpad) {
+        if (settings.landscapeTouchpad) {
+            activity?.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+        }
+        onDispose {
+            activity?.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
+        }
+    }
 
     // Gyroscope pointing, only while the pad is held.
     DisposableEffect(airMode, pointing, speed) {

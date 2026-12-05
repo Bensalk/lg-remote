@@ -35,6 +35,10 @@ data class TvState(
     val deviceWebOs: String? = null,
     val deviceSerial: String? = null,
     val deviceBoardType: String? = null,
+    /** Current active sound output (e.g. "tv_speaker", "bluetooth_soundbar"). */
+    val soundOutput: String? = null,
+    /** Minutes remaining on the sleep timer, or null if none set. */
+    val sleepTimerMinutes: Int? = null,
 ) {
     val connected: Boolean get() = conn == ConnState.CONNECTED
 }
