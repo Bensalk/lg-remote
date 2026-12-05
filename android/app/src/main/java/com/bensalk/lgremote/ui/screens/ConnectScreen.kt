@@ -110,7 +110,7 @@ fun ConnectScreen(onBack: (() -> Unit)?) {
     deletingTv?.let { tv ->
         AlertDialog(
             onDismissRequest = { deletingTv = null },
-            title = { Text("Remove "${tv.name}"?", color = Lg.Text) },
+            title = { Text("Remove \"${tv.name}\"?", color = Lg.Text) },
             text = { Text("The saved key will be deleted. You'll need to pair again.", color = Lg.Dim) },
             confirmButton = {
                 TextButton(onClick = { TvManager.forget(tv.host); deletingTv = null }) {
