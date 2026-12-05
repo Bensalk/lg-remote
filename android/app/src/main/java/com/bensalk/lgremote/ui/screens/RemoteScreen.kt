@@ -45,18 +45,25 @@ import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.PowerSettingsNew
 import androidx.compose.material.icons.filled.Remove
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.material.icons.filled.Language
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.SettingsInputHdmi
 import androidx.compose.material.icons.filled.Stop
 import androidx.compose.material.icons.filled.Tv
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -64,6 +71,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import kotlinx.coroutines.delay
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -91,8 +99,21 @@ fun RemoteScreen() {
     var showInputs by remember { mutableStateOf(false) }
     var showTvSwitcher by remember { mutableStateOf(false) }
     var showSleepTimer by remember { mutableStateOf(false) }
+    var showUrlDialog by remember { mutableStateOf(false) }
+    var urlText by remember { mutableStateOf("") }
+    var volumeOverlayVisible by remember { mutableStateOf(false) }
     val voice = rememberVoiceTyping()
 
+    // Show volume overlay for 2 s whenever volume changes.
+    LaunchedEffect(state.volume) {
+        if (state.volume != null) {
+            volumeOverlayVisible = true
+            delay(2_000)
+            volumeOverlayVisible = false
+        }
+    }
+
+    Box(Modifier.fillMaxWidth()) {
     Column(
         Modifier
             .fillMaxWidth()
@@ -119,6 +140,14 @@ fun RemoteScreen() {
                     fontWeight = FontWeight.Medium,
                     modifier = Modifier.weight(1f),
                 )
+                state.latencyMs?.let { ms ->
+                    Text(
+                        "${ms}ms",
+                        color = if (ms < 100) Lg.Green else if (ms < 300) Lg.Amber else Lg.Red,
+                        fontSize = 11.sp,
+                        modifier = Modifier.padding(end = 6.dp),
+                    )
+                }
                 if (savedTvs.size > 1) {
                     Icon(
                         Icons.Filled.ArrowDropDown, "Switch TV",
@@ -152,6 +181,7 @@ fun RemoteScreen() {
                     { showSleepTimer = true },
                     tint = if (state.sleepTimerMinutes != null) Lg.Accent else Lg.Text,
                 )
+                IconKey(Icons.Filled.Language, "Open URL", { showUrlDialog = true })
                 IconKey(Icons.Filled.Settings, "Quick settings", { TvManager.button("MENU") })
             }
         }
@@ -270,6 +300,64 @@ fun RemoteScreen() {
     if (showInputs) InputsSheet { showInputs = false }
     if (showSleepTimer) SleepTimerSheet { showSleepTimer = false }
     if (showTvSwitcher) TvSwitcherSheet { showTvSwitcher = false }
+
+    // Volume overlay — floats over the remote, fades in/out.
+    AnimatedVisibility(
+        visible = volumeOverlayVisible,
+        enter = fadeIn(),
+        exit = fadeOut(),
+        modifier = Modifier.align(Alignment.TopCenter).padding(top = 70.dp),
+    ) {
+        Box(
+            Modifier
+                .background(Lg.Surface.copy(alpha = 0.95f), RoundedCornerShape(16.dp))
+                .padding(horizontal = 32.dp, vertical = 16.dp),
+            contentAlignment = Alignment.Center,
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Icon(
+                    if (state.muted) Icons.AutoMirrored.Filled.VolumeOff else Icons.AutoMirrored.Filled.VolumeUp,
+                    null, tint = Lg.Accent, modifier = Modifier.size(22.dp),
+                )
+                Text(
+                    state.volume?.toString() ?: "--",
+                    color = Lg.Text,
+                    fontSize = 28.sp,
+                    fontWeight = FontWeight.Bold,
+                )
+            }
+        }
+    }
+    } // end Box wrapper
+
+    // URL dialog
+    if (showUrlDialog) {
+        AlertDialog(
+            onDismissRequest = { showUrlDialog = false; urlText = "" },
+            title = { Text("Open URL on TV", color = Lg.Text) },
+            text = {
+                OutlinedTextField(
+                    value = urlText,
+                    onValueChange = { urlText = it },
+                    placeholder = { Text("https://youtube.com", color = Lg.Faint) },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    if (urlText.isNotBlank()) TvManager.openUrl(urlText.trim())
+                    showUrlDialog = false; urlText = ""
+                }) { Text("Open", color = Lg.Accent) }
+            },
+            dismissButton = {
+                TextButton(onClick = { showUrlDialog = false; urlText = "" }) {
+                    Text("Cancel", color = Lg.Dim)
+                }
+            },
+            containerColor = Lg.Surface,
+        )
+    }
 }
 
 /** Big round arrow pad with OK in the middle. Hold an arrow to repeat. */

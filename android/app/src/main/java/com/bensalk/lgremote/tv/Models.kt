@@ -39,6 +39,8 @@ data class TvState(
     val soundOutput: String? = null,
     /** Minutes remaining on the sleep timer, or null if none set. */
     val sleepTimerMinutes: Int? = null,
+    /** Round-trip latency to the TV in milliseconds, updated periodically. */
+    val latencyMs: Int? = null,
 ) {
     val connected: Boolean get() = conn == ConnState.CONNECTED
 }

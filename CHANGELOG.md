@@ -1,5 +1,13 @@
 # Changelog
 
+## 2.7
+- Volume indicator — a pop-up overlay shows the current volume level for 2 seconds whenever you change the volume
+- Open URL on TV — tap the globe button on the remote to type a web address and open it in the TV browser
+- App shortcuts — long-press the LG Remote icon on your home screen to quickly mute or set a 30-minute sleep timer
+- Night auto-dim — when you connect between 9 PM and 6 AM the backlight is automatically lowered to 40
+- Connection latency badge — the TV chip at the top of the remote shows the round-trip ping time in milliseconds
+- Pinned apps row — apps you pin in the Apps tab appear as quick-launch icons at the bottom of the remote screen
+
 ## 2.6
 - Quick TV switcher — tap the TV name chip on the remote to switch between saved TVs
 - Sleep timer — tap the moon icon on the remote to turn the TV off after 30, 60, 90, or 120 minutes

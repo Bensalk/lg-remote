@@ -1,6 +1,12 @@
 package com.bensalk.lgremote.tv
 
 import android.content.Context
+import android.content.Intent
+import android.content.pm.ShortcutInfo
+import android.content.pm.ShortcutManager
+import android.graphics.drawable.Icon
+import android.os.Build
+import com.bensalk.lgremote.R
 import com.bensalk.lgremote.data.Prefs
 import com.bensalk.lgremote.data.SavedTv
 import com.bensalk.lgremote.data.UiSettings
@@ -11,6 +17,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
@@ -46,6 +53,8 @@ object TvManager {
 
     @Volatile private var conn: TvConnection? = null
     @Volatile private var initialized = false
+    /** Action queued from an app shortcut, executed once after the next successful connection. */
+    @Volatile var pendingShortcutAction: String? = null
     private var sleepTimerJob: Job? = null
 
     fun init(context: Context) {
@@ -58,6 +67,34 @@ object TvManager {
             prefs.currentTv()?.let { tv -> _state.value = TvState(host = tv.host, tvName = tv.name) }
             initialized = true
         }
+        registerShortcuts()
+    }
+
+    fun registerShortcuts() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.N_MR1) return
+        val sm = appContext.getSystemService(ShortcutManager::class.java) ?: return
+        val launchIntent = appContext.packageManager
+            .getLaunchIntentForPackage(appContext.packageName) ?: return
+
+        fun shortcut(id: String, label: String, icon: Int, action: String): ShortcutInfo {
+            val intent = Intent(launchIntent).apply {
+                this.action = action
+                addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP)
+            }
+            return ShortcutInfo.Builder(appContext, id)
+                .setShortLabel(label)
+                .setIcon(Icon.createWithResource(appContext, icon))
+                .setIntent(intent)
+                .build()
+        }
+        try {
+            sm.dynamicShortcuts = listOf(
+                shortcut("mute_tv", "Mute TV", android.R.drawable.ic_lock_silent_mode,
+                    "com.bensalk.lgremote.action.MUTE"),
+                shortcut("sleep_30", "Sleep in 30 min", android.R.drawable.ic_lock_power_off,
+                    "com.bensalk.lgremote.action.SLEEP_30"),
+            )
+        } catch (ignored: Exception) { }
     }
 
     fun savedTvs(): List<SavedTv> = prefs.tvs()
@@ -215,6 +252,50 @@ object TvManager {
         } catch (ignored: Exception) {
         }
         refreshNotification()
+
+        // Execute any action queued from an app shortcut.
+        pendingShortcutAction?.let { action ->
+            pendingShortcutAction = null
+            when (action) {
+                "com.bensalk.lgremote.action.MUTE" -> {
+                    val mute = !_state.value.muted
+                    c.request("audio/setMute", JSONObject().put("mute", mute))
+                    _state.update { it.copy(muted = mute) }
+                }
+                "com.bensalk.lgremote.action.SLEEP_30" -> setSleepTimer(30)
+            }
+        }
+
+        // Latency ping loop — measure RTT every 10 s while connected.
+        scope.launch {
+            while (isActive && _state.value.connected) {
+                try {
+                    val t0 = System.currentTimeMillis()
+                    c.request("system/getServiceList")
+                    val ms = (System.currentTimeMillis() - t0).toInt()
+                    _state.update { it.copy(latencyMs = ms) }
+                } catch (ignored: Exception) { }
+                delay(10_000)
+            }
+        }
+
+        // Night auto-dim — if it's between 9 PM and 6 AM, quietly lower the backlight.
+        try {
+            val hour = java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY)
+            if (hour >= 21 || hour < 6) {
+                c.request("com.webos.settingsservice/setSystemSettings",
+                    JSONObject().put("category", "picture")
+                        .put("settings", JSONObject().put("backlight", "40")))
+                say("Night mode: backlight lowered to 40")
+            }
+        } catch (ignored: Exception) { }
+    }
+
+    /** Open a URL in the TV's web browser. */
+    fun openUrl(url: String) = cmd { c ->
+        val target = if (url.startsWith("http://") || url.startsWith("https://")) url else "https://$url"
+        c.request("system.launcher/launch",
+            JSONObject().put("id", "com.webos.app.browser").put("params", JSONObject().put("target", target)))
     }
 
     // ---------------------------------------------------------------- lists
