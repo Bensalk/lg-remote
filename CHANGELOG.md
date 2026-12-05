@@ -1,5 +1,8 @@
 # Changelog
 
+## 2.2
+- Renamed APK and release to WebOS Remote
+
 ## 2.1
 - Renamed app to WebOS Remote
 
