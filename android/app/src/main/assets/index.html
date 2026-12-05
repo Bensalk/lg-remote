@@ -3,479 +3,578 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no, maximum-scale=1">
-  <meta name="theme-color" content="#a855f7">
-  <meta name="mobile-web-app-capable" content="yes">
-  <meta name="apple-mobile-web-app-capable" content="yes">
-  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-  <meta name="apple-mobile-web-app-title" content="LG Remote">
-  <link rel="manifest" href="manifest.json">
   <title>LG Remote</title>
   <style>
-    * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+    * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; user-select: none; }
+
     body {
-      background: #0d0d1a;
+      background: #111214;
       color: #fff;
-      font-family: -apple-system, BlinkMacSystemFont, sans-serif;
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
       min-height: 100vh;
       display: flex;
       flex-direction: column;
       align-items: center;
-      padding: 12px 12px 32px;
-      user-select: none;
+      padding: 0 0 40px;
+      overflow-x: hidden;
     }
-    h1 { font-size: 18px; font-weight: 700; color: #a855f7; letter-spacing: 1px; margin-bottom: 4px; }
-    #status {
-      font-size: 11px; color: #555; margin-bottom: 10px;
-      padding: 3px 12px; border-radius: 20px; background: #1a1a2e;
-      transition: all 0.2s; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 300px;
-    }
-    #status.connected { color: #22c55e; background: #052e16; }
-    #status.error     { color: #f87171; background: #2d0e0e; }
-    #status.pairing   { color: #fbbf24; background: #2d1f00; }
 
-    #setup { display: flex; flex-direction: column; gap: 8px; width: 100%; max-width: 300px; margin-bottom: 10px; }
-    #setup input {
-      background: #1e1e2e; border: 1px solid #333; border-radius: 10px;
-      color: #fff; font-size: 15px; padding: 9px 14px; outline: none; width: 100%;
+    /* ── Top bar ── */
+    .topbar {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 14px 18px 10px;
+      background: #1a1b1e;
+      border-bottom: 1px solid #2a2b2e;
     }
-    #setup input:focus { border-color: #a855f7; }
+    .topbar .tv-name { font-size: 15px; font-weight: 600; color: #fff; }
+    #status-dot {
+      width: 8px; height: 8px; border-radius: 50%;
+      background: #444; flex-shrink: 0;
+      transition: background 0.3s;
+    }
+    #status-dot.connected { background: #22c55e; }
+    #status-dot.error     { background: #ef4444; }
+    #status-dot.pairing   { background: #f59e0b; animation: pulse 1s infinite; }
+    @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:0.4} }
+
+    /* ── Setup bar (collapsed by default once connected) ── */
+    #setup-bar {
+      width: 100%; background: #1a1b1e;
+      border-bottom: 1px solid #222;
+      overflow: hidden;
+      transition: max-height 0.3s;
+      max-height: 90px;
+    }
+    #setup-bar.hidden { max-height: 0; }
+    #setup-inner {
+      display: flex; gap: 8px; padding: 10px 14px;
+      align-items: center;
+    }
+    #tv-ip {
+      flex: 1; background: #252629; border: 1px solid #3a3b3e;
+      border-radius: 10px; color: #fff; font-size: 15px;
+      padding: 9px 12px; outline: none;
+    }
+    #tv-ip:focus { border-color: #c00001; }
     #connect-btn {
-      width: 100%; height: 42px; background: #4c1d95; border: 1px solid #a855f7;
-      border-radius: 10px; color: #fff; font-size: 15px; font-weight: 600; cursor: pointer;
+      background: #c00001; border: none; border-radius: 10px;
+      color: #fff; font-size: 14px; font-weight: 700;
+      padding: 10px 16px; cursor: pointer; white-space: nowrap;
     }
-    #connect-btn:active { background: #5b21b6; transform: scale(0.98); }
+    #connect-btn:active { background: #a00001; }
+    #setup-toggle {
+      display: flex; align-items: center; gap: 6px;
+      padding: 0 14px 8px; color: #666; font-size: 12px; cursor: pointer;
+    }
 
-    .remote { width: 100%; max-width: 300px; display: flex; flex-direction: column; gap: 8px; }
+    /* ── Remote body ── */
+    .remote {
+      width: 100%; max-width: 340px;
+      display: flex; flex-direction: column;
+      align-items: center;
+      gap: 0;
+      padding: 0;
+    }
 
-    .row { display: flex; gap: 6px; justify-content: center; }
+    /* ── Section divider ── */
+    .sep {
+      width: 90%; height: 1px;
+      background: #222426;
+      margin: 2px 0;
+    }
 
+    /* ── Generic button ── */
     .btn {
-      background: #1e1e2e; border: 1px solid #2a2a3e;
-      border-radius: 12px; color: #ccc; cursor: pointer;
-      font-size: 14px; font-weight: 500;
-      min-width: 48px; height: 46px;
       display: flex; align-items: center; justify-content: center;
-      flex: 1; touch-action: manipulation;
-      transition: background 0.08s, transform 0.08s;
+      border: none; cursor: pointer; touch-action: manipulation;
+      transition: background 0.07s, transform 0.07s;
+      -webkit-tap-highlight-color: transparent;
     }
-    .btn:active { background: #2a2a4e; transform: scale(0.93); }
-    .btn.red  { background: #3b0a0a; border-color: #dc2626; color: #f87171; }
-    .btn.red:active  { background: #550f0f; }
-    .btn.purple { background: #2d1252; border-color: #9333ea; color: #d8b4fe; }
-    .btn.purple:active { background: #3b1a6e; }
-    .btn.green  { background: #052e16; border-color: #16a34a; color: #4ade80; }
-    .btn.green:active  { background: #0a4a24; }
-    .btn.icon { font-size: 18px; }
-    .btn.sm { font-size: 12px; }
+    .btn:active { transform: scale(0.9); }
 
-    /* D-pad */
-    .dpad-wrap { position: relative; width: 172px; height: 172px; margin: 0 auto; }
-    .dpad-wrap .btn {
-      position: absolute; width: 52px; height: 52px; border-radius: 14px;
-      flex: unset; min-width: unset;
+    /* ── Row ── */
+    .row {
+      display: flex; align-items: center; justify-content: center;
+      gap: 10px; width: 100%;
+      padding: 10px 20px;
     }
-    .dpad-wrap .d-up    { top: 0;    left: 50%; transform: translateX(-50%); font-size: 18px; }
-    .dpad-wrap .d-down  { bottom: 0; left: 50%; transform: translateX(-50%); font-size: 18px; }
-    .dpad-wrap .d-left  { top: 50%;  left: 0;   transform: translateY(-50%); font-size: 18px; }
-    .dpad-wrap .d-right { top: 50%;  right: 0;  transform: translateY(-50%); font-size: 18px; }
-    .dpad-wrap .d-ok {
-      position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%);
-      width: 58px; height: 58px; border-radius: 50%;
-      background: #1a1035; border-color: #7c3aed; color: #d8b4fe; font-size: 13px; font-weight: 700;
+
+    /* ── Round icon button (default) ── */
+    .rnd {
+      width: 54px; height: 54px; border-radius: 50%;
+      background: #252629;
+      color: #d0d0d8; font-size: 20px;
     }
-    .dpad-wrap .btn:active { background: #2a2a4e; transform: translateX(-50%) scale(0.9); }
-    .dpad-wrap .d-left:active { transform: translateY(-50%) scale(0.9); }
-    .dpad-wrap .d-right:active { transform: translateY(-50%) scale(0.9); }
-    .dpad-wrap .d-ok:active { transform: translate(-50%, -50%) scale(0.93); }
+    .rnd:active { background: #32333a; }
+    .rnd.sm { width: 44px; height: 44px; font-size: 16px; }
 
-    /* Numpad */
-    .numpad { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
-    .numpad .btn { min-width: unset; flex: unset; font-size: 18px; font-weight: 600; }
-
-    .divider { width: 100%; height: 1px; background: #1e1e2e; }
-    .section { font-size: 10px; color: #444; text-transform: uppercase; letter-spacing: 1.5px; text-align: center; }
-
-    /* Keyboard / text input */
-    .kb-row { display: flex; gap: 6px; align-items: stretch; }
-    #tv-text {
-      flex: 1; background: #1e1e2e; border: 1px solid #3b3b5e; border-radius: 10px;
-      color: #fff; font-size: 15px; padding: 10px 12px; outline: none;
-      user-select: auto; -webkit-user-select: auto;
+    /* ── Power button ── */
+    .power-row { padding: 16px 20px 8px; justify-content: space-between; }
+    .btn-power {
+      width: 56px; height: 56px; border-radius: 50%;
+      background: #c00001;
+      color: #fff; font-size: 22px;
     }
-    #tv-text:focus { border-color: #a855f7; }
-    .kb-send { flex-shrink: 0; }
+    .btn-power:active { background: #990001; }
 
-    /* Colour dots */
-    .dot { width: 14px; height: 14px; border-radius: 50%; display: inline-block; margin: 0 1px; }
-
-    /* Tab bar */
-    .tabs {
-      display: flex; gap: 0; border-radius: 12px; overflow: hidden;
-      border: 1px solid #2a2a3e; margin-bottom: 8px; width: 100%; max-width: 300px;
+    /* Pill text buttons */
+    .pill {
+      border-radius: 24px; background: #252629;
+      color: #d0d0d8; font-size: 13px; font-weight: 600;
+      padding: 10px 18px; height: 44px;
     }
-    .tab {
-      flex: 1; padding: 8px 4px; background: #1a1a2e; color: #666;
-      font-size: 12px; font-weight: 600; text-align: center; cursor: pointer;
-      border: none; transition: all 0.15s;
-    }
-    .tab.active { background: #2d1252; color: #d8b4fe; }
-    .tab:active { background: #3b1a6e; }
+    .pill:active { background: #32333a; }
+    .pill.wide { flex: 1; }
 
-    .panel { display: none; width: 100%; max-width: 300px; }
-    .panel.active { display: flex; flex-direction: column; gap: 8px; }
+    /* ── Volume / Channel area ── */
+    .vol-ch-row {
+      padding: 4px 20px 4px;
+      justify-content: space-between;
+      gap: 0;
+    }
+    .vc-group {
+      display: flex; align-items: center; gap: 0;
+      background: #1e1f22; border-radius: 32px;
+      overflow: hidden;
+    }
+    .vc-btn {
+      width: 52px; height: 52px;
+      display: flex; align-items: center; justify-content: center;
+      background: transparent; border: none;
+      color: #d0d0d8; font-size: 22px; cursor: pointer;
+      touch-action: manipulation;
+      transition: background 0.07s;
+    }
+    .vc-btn:active { background: #2e2f36; transform: scale(0.93); }
+    .vc-label {
+      color: #666; font-size: 10px; font-weight: 700;
+      letter-spacing: 0.5px; padding: 0 10px;
+      text-align: center; min-width: 32px;
+    }
+
+    /* ── Mute button (center between groups) ── */
+    .mute-btn {
+      width: 52px; height: 52px; border-radius: 50%;
+      background: #1e1f22;
+      color: #d0d0d8; font-size: 22px;
+    }
+    .mute-btn:active { background: #2e2f36; }
+
+    /* ── D-Pad ring ── */
+    .dpad-wrap {
+      position: relative;
+      width: 220px; height: 220px;
+      margin: 6px auto;
+    }
+    /* Outer ring */
+    .dpad-ring {
+      position: absolute; inset: 0;
+      border-radius: 50%;
+      background: #1e1f22;
+    }
+    /* Inner circle (OK) */
+    .dpad-ok {
+      position: absolute;
+      width: 86px; height: 86px;
+      top: 50%; left: 50%;
+      transform: translate(-50%, -50%);
+      border-radius: 50%;
+      background: #2a2b2e;
+      color: #fff; font-size: 15px; font-weight: 700;
+      border: none; cursor: pointer;
+      display: flex; align-items: center; justify-content: center;
+      touch-action: manipulation;
+      transition: background 0.07s;
+      z-index: 2;
+    }
+    .dpad-ok:active { background: #3a3b42; transform: translate(-50%, -50%) scale(0.93); }
+
+    /* D directional sectors — tap zones */
+    .dpad-dir {
+      position: absolute;
+      display: flex; align-items: center; justify-content: center;
+      border: none; background: transparent; color: #c8c8d0;
+      cursor: pointer; touch-action: manipulation;
+      transition: background 0.07s;
+      z-index: 1;
+      border-radius: 50%;
+    }
+    .d-up    { top: 0; left: 50%; width: 110px; height: 72px; transform: translateX(-50%); border-radius: 55px 55px 0 0; font-size: 20px; }
+    .d-down  { bottom: 0; left: 50%; width: 110px; height: 72px; transform: translateX(-50%); border-radius: 0 0 55px 55px; font-size: 20px; }
+    .d-left  { left: 0; top: 50%; width: 72px; height: 110px; transform: translateY(-50%); border-radius: 55px 0 0 55px; font-size: 20px; }
+    .d-right { right: 0; top: 50%; width: 72px; height: 110px; transform: translateY(-50%); border-radius: 0 55px 55px 0; font-size: 20px; }
+    .dpad-dir:active { background: rgba(255,255,255,0.08); }
+
+    /* ── Nav row (Back / Home / More) ── */
+    .nav-row { gap: 24px; padding: 8px 20px 10px; }
+    .nav-btn {
+      width: 52px; height: 52px; border-radius: 50%;
+      background: #1e1f22;
+      color: #c8c8d0; font-size: 20px;
+      display: flex; align-items: center; justify-content: center;
+      border: none; cursor: pointer; touch-action: manipulation;
+      transition: background 0.07s;
+    }
+    .nav-btn:active { background: #2e2f36; transform: scale(0.93); }
+    .nav-label { font-size: 11px; color: #555; text-align: center; margin-top: 3px; }
+
+    /* ── Media row ── */
+    .media-row { gap: 16px; padding: 6px 20px; }
+
+    /* ── Number pad ── */
+    .numpad {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+      padding: 8px 24px 4px;
+      width: 100%;
+    }
+    .num-btn {
+      height: 52px; border-radius: 12px;
+      background: #1e1f22;
+      color: #d0d0d8; font-size: 20px; font-weight: 600;
+      border: none; cursor: pointer; touch-action: manipulation;
+      display: flex; align-items: center; justify-content: center;
+      transition: background 0.07s;
+    }
+    .num-btn:active { background: #2e2f36; transform: scale(0.93); }
+    .num-btn.sub { font-size: 14px; color: #888; }
+
+    /* ── Color buttons ── */
+    .color-row { gap: 10px; padding: 8px 24px 6px; }
+    .color-btn {
+      flex: 1; height: 10px; border-radius: 5px;
+      border: none; cursor: pointer; touch-action: manipulation;
+      transition: opacity 0.07s;
+    }
+    .color-btn:active { opacity: 0.6; transform: scale(0.95); }
+    .c-red    { background: #dc2626; }
+    .c-green  { background: #16a34a; }
+    .c-yellow { background: #d97706; }
+    .c-blue   { background: #2563eb; }
+
+    /* ── App quick launch ── */
+    .apps-row { gap: 10px; padding: 10px 20px 6px; flex-wrap: wrap; }
+    .app-btn {
+      flex: 1; min-width: 70px; height: 42px;
+      border-radius: 10px; background: #1e1f22;
+      color: #c0c0c8; font-size: 12px; font-weight: 600;
+      border: none; cursor: pointer; touch-action: manipulation;
+      display: flex; align-items: center; justify-content: center;
+      gap: 4px;
+      transition: background 0.07s;
+    }
+    .app-btn:active { background: #2e2f36; }
+
+    /* ── Input switcher ── */
+    .input-row { gap: 8px; padding: 4px 20px 8px; }
+    .input-btn {
+      flex: 1; height: 38px; border-radius: 10px;
+      background: #1e1f22; color: #999; font-size: 12px; font-weight: 600;
+      border: none; cursor: pointer; touch-action: manipulation;
+      display: flex; align-items: center; justify-content: center;
+      gap: 4px;
+      transition: background 0.07s;
+    }
+    .input-btn:active { background: #2e2f36; }
+
+    /* Spacer */
+    .sh { height: 6px; }
+    .sh2 { height: 12px; }
   </style>
 </head>
 <body>
 
-  <h1>ðº LG Remote</h1>
-  <div id="status">Disconnected</div>
+<!-- Top bar -->
+<div class="topbar">
+  <div class="tv-name">LG Smart TV</div>
+  <div id="status-dot"></div>
+</div>
 
-  <div id="setup">
-    <input type="text" id="tv-ip" value="192.168.1.37" placeholder="TV IP Address" inputmode="decimal">
-    <button id="connect-btn" onclick="connect()">Connect to TV</button>
+<!-- Setup bar -->
+<div id="setup-bar">
+  <div id="setup-inner">
+    <input type="text" id="tv-ip" value="192.168.1.37" placeholder="TV IP address" inputmode="decimal">
+    <button id="connect-btn" onclick="connect()">Connect</button>
   </div>
+</div>
+<div id="setup-toggle" onclick="toggleSetup()">
+  <span id="toggle-label">▾ Change IP</span>
+</div>
 
-  <!-- Tabs -->
-  <div class="tabs">
-    <button class="tab active" onclick="switchTab('remote')">Remote</button>
-    <button class="tab" onclick="switchTab('keyboard')">Keyboard</button>
-    <button class="tab" onclick="switchTab('apps')">Apps</button>
-  </div>
+<div class="remote">
 
-  <!-- REMOTE TAB -->
-  <div class="panel active" id="tab-remote">
-    <div class="remote">
-
-      <!-- Power / HDMI / Input -->
-      <div class="row">
-        <button class="btn red icon" onclick="send('ssap://system/turnOff')" style="flex:0.6">â»</button>
-        <button class="btn sm" onclick="switchHdmi(1)">HDMI 1</button>
-        <button class="btn sm" onclick="switchHdmi(2)">HDMI 2</button>
-        <button class="btn sm" onclick="send('ssap://tv/switchInput')">Input</button>
-      </div>
-
-      <div class="divider"></div>
-
-      <!-- Volume + Channel -->
-      <div class="row">
-        <button class="btn icon" onclick="send('ssap://audio/volumeDown')">ð</button>
-        <button class="btn icon" onclick="toggleMute()">ð</button>
-        <button class="btn icon" onclick="send('ssap://audio/volumeUp')">ð</button>
-      </div>
-      <div class="row">
-        <button class="btn sm" onclick="send('ssap://tv/channelDown')">CH â¼</button>
-        <button class="btn sm" onclick="send('ssap://tv/channelUp')">CH â²</button>
-      </div>
-
-      <div class="divider"></div>
-
-      <!-- D-Pad -->
-      <div class="section">Navigate</div>
-      <div class="dpad-wrap">
-        <button class="btn d-up"    onclick="key('UP')">â²</button>
-        <button class="btn d-left"  onclick="key('LEFT')">â</button>
-        <button class="btn d-ok"    onclick="key('ENTER')">OK</button>
-        <button class="btn d-right" onclick="key('RIGHT')">â¶</button>
-        <button class="btn d-down"  onclick="key('DOWN')">â¼</button>
-      </div>
-      <div class="row">
-        <button class="btn sm" onclick="key('BACK')">â Back</button>
-        <button class="btn sm" onclick="key('HOME')">ð  Home</button>
-        <button class="btn sm" onclick="key('EXIT')">â Exit</button>
-      </div>
-
-      <div class="divider"></div>
-
-      <!-- Media -->
-      <div class="section">Media</div>
-      <div class="row">
-        <button class="btn icon" onclick="key('REWIND')">â®</button>
-        <button class="btn icon" onclick="send('ssap://media.controls/play')">â¶</button>
-        <button class="btn icon" onclick="send('ssap://media.controls/pause')">â¸</button>
-        <button class="btn icon" onclick="key('FASTFORWARD')">â­</button>
-      </div>
-
-      <div class="divider"></div>
-
-      <!-- Number pad -->
-      <div class="section">Numbers</div>
-      <div class="numpad">
-        <button class="btn" onclick="key('1')">1</button>
-        <button class="btn" onclick="key('2')">2</button>
-        <button class="btn" onclick="key('3')">3</button>
-        <button class="btn" onclick="key('4')">4</button>
-        <button class="btn" onclick="key('5')">5</button>
-        <button class="btn" onclick="key('6')">6</button>
-        <button class="btn" onclick="key('7')">7</button>
-        <button class="btn" onclick="key('8')">8</button>
-        <button class="btn" onclick="key('9')">9</button>
-        <button class="btn sm" style="color:#555" onclick="key('DASH')">â</button>
-        <button class="btn" onclick="key('0')">0</button>
-        <button class="btn icon sm" style="color:#555" onclick="key('INFO')">â¹</button>
-      </div>
-
-      <!-- Colour buttons -->
-      <div class="row">
-        <button class="btn" style="background:#1a0a0a;border-color:#dc2626;color:#f87171;font-size:12px" onclick="key('RED')">â RED</button>
-        <button class="btn" style="background:#0a1a0a;border-color:#16a34a;color:#4ade80;font-size:12px" onclick="key('GREEN')">â GRN</button>
-        <button class="btn" style="background:#0a0a1a;border-color:#2563eb;color:#60a5fa;font-size:12px" onclick="key('YELLOW')">â YLW</button>
-        <button class="btn" style="background:#1a1500;border-color:#ca8a04;color:#fde047;font-size:12px" onclick="key('BLUE')">â BLU</button>
-      </div>
-
+  <!-- Power + Source row -->
+  <div class="row power-row">
+    <button class="btn btn-power" onclick="send('ssap://system/turnOff')">⏻</button>
+    <div style="display:flex;gap:8px">
+      <button class="btn rnd sm" onclick="send('ssap://tv/switchInput')" title="Input">⬛</button>
+      <button class="btn rnd sm" onclick="send('ssap://com.webos.settingsservice/getSystemSettings',{category:'picture'})" title="Settings">⚙️</button>
+      <button class="btn rnd sm" onclick="send('ssap://tv/getChannelList')" title="Guide">≡</button>
     </div>
   </div>
 
-  <!-- KEYBOARD TAB -->
-  <div class="panel" id="tab-keyboard">
-    <div class="remote">
-      <div class="section" style="font-size:12px;color:#888;text-align:left;padding:4px 2px">
-        Type text â sends to TV (YouTube search, etc.)
-      </div>
+  <!-- HDMI inputs -->
+  <div class="row input-row">
+    <button class="btn input-btn" onclick="switchHdmi(1)">HDMI 1</button>
+    <button class="btn input-btn" onclick="switchHdmi(2)">HDMI 2</button>
+    <button class="btn input-btn" onclick="switchHdmi(3)">HDMI 3</button>
+    <button class="btn input-btn" onclick="send('ssap://com.webos.app.livetv')">TV</button>
+  </div>
 
-      <!-- Text input -->
-      <div class="kb-row">
-        <input type="text" id="tv-text" placeholder="Type hereâ¦" autocorrect="off" autocapitalize="off" spellcheck="false">
-        <button class="btn kb-send green" style="width:52px;flex:0 0 52px" onclick="sendText()">Send</button>
-      </div>
-      <div class="row">
-        <button class="btn sm" onclick="deleteChar()">â« Delete</button>
-        <button class="btn sm" onclick="clearAllText()">â Clear All</button>
-        <button class="btn sm" onclick="key('ENTER')">âµ Enter</button>
-      </div>
+  <div class="sep"></div>
 
-      <div class="divider"></div>
-      <div class="section">Navigate while typing</div>
-      <div class="dpad-wrap">
-        <button class="btn d-up"    onclick="key('UP')">â²</button>
-        <button class="btn d-left"  onclick="key('LEFT')">â</button>
-        <button class="btn d-ok"    onclick="key('ENTER')">OK</button>
-        <button class="btn d-right" onclick="key('RIGHT')">â¶</button>
-        <button class="btn d-down"  onclick="key('DOWN')">â¼</button>
-      </div>
-      <div class="row">
-        <button class="btn sm" onclick="key('BACK')">â Back</button>
-        <button class="btn sm" onclick="key('HOME')">ð  Home</button>
-      </div>
+  <!-- Volume + Mute + Channel -->
+  <div class="row vol-ch-row">
+    <div class="vc-group">
+      <button class="btn vc-btn" onclick="send('ssap://audio/volumeDown')">－</button>
+      <span class="vc-label">VOL</span>
+      <button class="btn vc-btn" onclick="send('ssap://audio/volumeUp')">＋</button>
+    </div>
+
+    <button class="btn mute-btn" onclick="toggleMute()">🔇</button>
+
+    <div class="vc-group">
+      <button class="btn vc-btn" onclick="send('ssap://tv/channelDown')">－</button>
+      <span class="vc-label">CH</span>
+      <button class="btn vc-btn" onclick="send('ssap://tv/channelUp')">＋</button>
     </div>
   </div>
 
-  <!-- APPS TAB -->
-  <div class="panel" id="tab-apps">
-    <div class="remote">
-      <div class="section" style="font-size:12px;color:#888;text-align:left;padding:4px 2px">
-        Quick launch
-      </div>
-      <div class="row">
-        <button class="btn" style="font-size:13px" onclick="launch('youtube.leanback.v4')">â¶ YouTube</button>
-        <button class="btn" style="font-size:13px" onclick="launch('netflix')">ð¬ Netflix</button>
-      </div>
-      <div class="row">
-        <button class="btn" style="font-size:13px" onclick="launch('amazon')">ð¦ Prime</button>
-        <button class="btn" style="font-size:13px" onclick="launch('hotstar')">ð Hotstar</button>
-      </div>
-      <div class="row">
-        <button class="btn" style="font-size:13px" onclick="launch('com.webos.app.browser')">ð Browser</button>
-        <button class="btn" style="font-size:13px" onclick="launch('com.webos.app.livetv')">ðº Live TV</button>
-      </div>
-      <div class="divider"></div>
-      <div class="section" style="font-size:12px;color:#888;text-align:left;padding:4px 2px">
-        Settings
-      </div>
-      <div class="row">
-        <button class="btn sm" onclick="send('ssap://com.webos.settingsservice/getSystemSettings',{ category:'picture'})">ð¨ Picture</button>
-        <button class="btn sm" onclick="send('ssap://com.webos.settingsservice/getSystemSettings',{category:'sound'})">ð Sound</button>
-        <button class="btn sm" onclick="key('MENU')">â Menu</button>
-      </div>
-      <div class="row">
-        <button class="btn" style="font-size:12px" onclick="send('ssap://tv/getChannelList')">ð Channel List</button>
-      </div>
+  <div class="sep"></div>
+
+  <!-- D-Pad -->
+  <div class="dpad-wrap">
+    <div class="dpad-ring"></div>
+    <button class="btn dpad-dir d-up"    onclick="key('UP')">▲</button>
+    <button class="btn dpad-dir d-left"  onclick="key('LEFT')">◀</button>
+    <button class="btn dpad-dir d-right" onclick="key('RIGHT')">▶</button>
+    <button class="btn dpad-dir d-down"  onclick="key('DOWN')">▼</button>
+    <button class="dpad-ok" onclick="key('ENTER')">OK</button>
+  </div>
+
+  <!-- Back / Home / Menu -->
+  <div class="row nav-row">
+    <div style="text-align:center">
+      <button class="btn nav-btn" onclick="key('BACK')">←</button>
+      <div class="nav-label">Back</div>
+    </div>
+    <div style="text-align:center">
+      <button class="btn nav-btn" onclick="key('HOME')">⌂</button>
+      <div class="nav-label">Home</div>
+    </div>
+    <div style="text-align:center">
+      <button class="btn nav-btn" onclick="key('EXIT')">✕</button>
+      <div class="nav-label">Exit</div>
+    </div>
+    <div style="text-align:center">
+      <button class="btn nav-btn" onclick="key('MENU')">☰</button>
+      <div class="nav-label">Menu</div>
     </div>
   </div>
 
-  <script>
-    // Register service worker
-    if ('serviceWorker' in navigator) {
-      navigator.serviceWorker.register('sw.js').catch(function(){});
+  <div class="sep"></div>
+
+  <!-- Media controls -->
+  <div class="row media-row">
+    <button class="btn rnd" onclick="key('REWIND')" title="Rewind">⏮</button>
+    <button class="btn rnd" onclick="send('ssap://media.controls/rewind')" title="Prev">⏪</button>
+    <button class="btn rnd" onclick="send('ssap://media.controls/play')" title="Play">▶</button>
+    <button class="btn rnd" onclick="send('ssap://media.controls/pause')" title="Pause">⏸</button>
+    <button class="btn rnd" onclick="send('ssap://media.controls/fastForward')" title="Next">⏩</button>
+    <button class="btn rnd" onclick="key('FASTFORWARD')" title="FF">⏭</button>
+  </div>
+
+  <div class="sep"></div>
+
+  <!-- Number pad -->
+  <div class="numpad">
+    <button class="btn num-btn" onclick="key('1')">1</button>
+    <button class="btn num-btn" onclick="key('2')">2</button>
+    <button class="btn num-btn" onclick="key('3')">3</button>
+    <button class="btn num-btn" onclick="key('4')">4</button>
+    <button class="btn num-btn" onclick="key('5')">5</button>
+    <button class="btn num-btn" onclick="key('6')">6</button>
+    <button class="btn num-btn" onclick="key('7')">7</button>
+    <button class="btn num-btn" onclick="key('8')">8</button>
+    <button class="btn num-btn" onclick="key('9')">9</button>
+    <button class="btn num-btn sub" onclick="key('INFO')">INFO</button>
+    <button class="btn num-btn" onclick="key('0')">0</button>
+    <button class="btn num-btn sub" onclick="key('DASH')">—</button>
+  </div>
+
+  <!-- Color buttons -->
+  <div class="row color-row">
+    <button class="btn color-btn c-red"    onclick="key('RED')"></button>
+    <button class="btn color-btn c-green"  onclick="key('GREEN')"></button>
+    <button class="btn color-btn c-yellow" onclick="key('YELLOW')"></button>
+    <button class="btn color-btn c-blue"   onclick="key('BLUE')"></button>
+  </div>
+
+  <div class="sep"></div>
+
+  <!-- Quick apps -->
+  <div class="row apps-row">
+    <button class="btn app-btn" onclick="launch('youtube.leanback.v4')">▶ YouTube</button>
+    <button class="btn app-btn" onclick="launch('netflix')">🎬 Netflix</button>
+    <button class="btn app-btn" onclick="launch('amazon')">📦 Prime</button>
+    <button class="btn app-btn" onclick="launch('hotstar')">🎭 Hotstar</button>
+  </div>
+
+  <div class="sh2"></div>
+
+</div><!-- /.remote -->
+
+<script>
+  var ws = null;
+  var inputWs = null;
+  var clientKey = localStorage.getItem('lg_client_key') || null;
+  var reqId = 0;
+  var pendingCbs = {};
+  var muteState = false;
+  var setupOpen = true;
+
+  /* ── UI helpers ── */
+  function setDot(state) {
+    document.getElementById('status-dot').className = state;
+  }
+
+  function toggleSetup() {
+    setupOpen = !setupOpen;
+    document.getElementById('setup-bar').classList.toggle('hidden', !setupOpen);
+    document.getElementById('toggle-label').textContent = setupOpen ? '▴ Hide' : '▾ Change IP';
+  }
+
+  /* ── WebSocket ── */
+  function connect() {
+    var ip = document.getElementById('tv-ip').value.trim();
+    if (!ip) return;
+    if (ws) { try { ws.close(); } catch(e){} ws = null; }
+    setDot('pairing');
+    try {
+      ws = new WebSocket('ws://' + ip + ':3000');
+    } catch(e) {
+      setDot('error'); return;
     }
+    ws.onopen = function() { register(); };
+    ws.onmessage = function(e) { try { handleMsg(JSON.parse(e.data)); } catch(x){} };
+    ws.onerror = function() { setDot('error'); };
+    ws.onclose = function() {
+      if (inputWs) { try { inputWs.close(); } catch(e){} inputWs = null; }
+      setDot('');
+    };
+  }
 
-    var ws = null;
-    var inputWs = null;
-    var clientKey = localStorage.getItem('lg_client_key') || null;
-    var reqId = 0;
-    var pendingCbs = {};
-    var muteState = false;
-
-    function setStatus(msg, cls) {
-      var el = document.getElementById('status');
-      el.textContent = msg;
-      el.className = cls || '';
-    }
-
-    function switchTab(name) {
-      document.querySelectorAll('.tab').forEach(function(t, i) {
-        var names = ['remote','keyboard','apps'];
-        t.className = 'tab' + (names[i] === name ? ' active' : '');
-      });
-      document.querySelectorAll('.panel').forEach(function(p) {
-        p.className = 'panel' + (p.id === 'tab-' + name ? ' active' : '');
-      });
-    }
-
-    function connect() {
-      var ip = document.getElementById('tv-ip').value.trim();
-      if (!ip) return;
-      if (ws) { try { ws.close(); } catch(e){} ws = null; }
-      setStatus('Connecting to ' + ip + 'â¦', '');
-      try {
-        ws = new WebSocket('ws://' + ip + ':3000');
-      } catch(e) {
-        setStatus('Invalid IP address', 'error');
-        return;
-      }
-      ws.onopen = function () { setStatus('Registeringâ¦', 'pairing'); register(); };
-      ws.onmessage = function (e) { try { handleMsg(JSON.parse(e.data)); } catch(x){} };
-      ws.onerror = function () { setStatus('Error â same WiFi? IP correct?', 'error'); };
-      ws.onclose = function () {
-        if (inputWs) { try { inputWs.close(); } catch(e){} inputWs = null; }
-        setStatus('Disconnected', '');
-      };
-    }
-
-    function register() {
-      var payload = {
-        forcePairing: false,
-        pairingType: 'PROMPT',
-        manifest: {
-          manifestVersion: 1,
-          appVersion: '1.1',
-          signed: {
-            created: '20140509',
-            appId: 'com.lge.test',
-            vendorId: 'com.lge',
-            localizedAppNames: { '': 'LG Remote App' },
-            localizedVendorNames: { '': 'LG Electronics' },
-            permissions: [
-              'CONTROL_INPUT_TEXT','CONTROL_MOUSE_AND_KEYBOARD',
-              'READ_INSTALLED_APPS','CONTROL_POWER',
-              'READ_CURRENT_CHANNEL','READ_RUNNING_APPS',
-              'READ_LGE_TV_INPUT_EVENTS','READ_TV_CURRENT_TIME'
-            ],
-            serial: '2f930e2d2cfe083771f68e4fe7bb07'
-          },
+  function register() {
+    var payload = {
+      forcePairing: false,
+      pairingType: 'PROMPT',
+      manifest: {
+        manifestVersion: 1,
+        appVersion: '1.1',
+        signed: {
+          created: '20140509',
+          appId: 'com.lge.test',
+          vendorId: 'com.lge',
+          localizedAppNames: { '': 'LG Remote App' },
+          localizedVendorNames: { '': 'LG Electronics' },
           permissions: [
-            'LAUNCH','LAUNCH_WEBAPP','APP_TO_APP','CLOSE',
-            'MASTERVOLUME_READ','MASTERVOLUME_WRITE','SUBSCRIBE',
-            'CONTROL_TV_SCREEN','CONTROL_TV_STANDBY',
-            'CONTROL_INPUT_TV_DASH'
+            'CONTROL_INPUT_TEXT','CONTROL_MOUSE_AND_KEYBOARD',
+            'READ_INSTALLED_APPS','CONTROL_POWER',
+            'READ_CURRENT_CHANNEL','READ_RUNNING_APPS',
+            'READ_LGE_TV_INPUT_EVENTS','READ_TV_CURRENT_TIME'
           ],
-          signatures: [{
-            signatureVersion: 1,
-            signature: 'eyJhbGdvcml0aG0iOiJSU0EtU0hBMjU2Iiwia2V5SWQiOiJ0ZXN0LXNpZ25pbmctY2VydCIsInNpZ25hdHVyZVZlcnNpb24iOjF9.hrVRgjCW_v4J8Vjil7AXnAgpTpNl2j95A39kFEaW2wNT2gv-V8JYMoX5mfXhucBBdPgNUEWqeJfJjkxkDJkI3Gf-EVloWP4a9kBMnXEMPVOUVHEnNVuSHCMEOk3lRdFkJNFEXr4bZ_XxiElXO7I6gJSEHJCDa4E5pSZw6kFbHHHm2vFrJMp6p1UfxBqv4bnIvYbvp76F4E0BPZAQOO6w'
-          }]
-        }
-      };
-      if (clientKey) payload['client-key'] = clientKey;
-      ws.send(JSON.stringify({ type: 'register', id: 'register_0', payload: payload }));
-    }
-
-    function handleMsg(msg) {
-      if (msg.type === 'registered') {
-        clientKey = msg.payload['client-key'];
-        localStorage.setItem('lg_client_key', clientKey);
-        setStatus('Connected â(â ' + document.getElementById('tv-ip').value, 'connected');
-        getInputSocket();
-        return;
+          serial: '2f930e2d2cfe083771f68e4fe7bb07'
+        },
+        permissions: [
+          'LAUNCH','LAUNCH_WEBAPP','APP_TO_APP','CLOSE',
+          'MASTERVOLUME_READ','MASTERVOLUME_WRITE','SUBSCRIBE',
+          'CONTROL_TV_SCREEN','CONTROL_TV_STANDBY'
+        ],
+        signatures: [{
+          signatureVersion: 1,
+          signature: 'eyJhbGdvcml0aG0iOiJSU0EtU0hBMjU2Iiwia2V5SWQiOiJ0ZXN0LXNpZ25pbmctY2VydCIsInNpZ25hdHVyZVZlcnNpb24iOjF9.hrVRgjCW_v4J8Vjil7AXnAgpTpNl2j95A39kFEaW2wNT2gv-V8JYMoX5mfXhucBBdPgNUEWqeJfJjkxkDJkI3Gf-EVloWP4a9kBMnXEMPVOUVHEnNVuSHCMEOk3lRdFkJNFEXr4bZ_XxiElXO7I6gJSEHJCDa4E5pSZw6kFbHHHm2vFrJMp6p1UfxBqv4bnIvYbvp76F4E0BPZAQOO6w'
+        }]
       }
-      if (msg.id === 'register_0' && msg.payload && msg.payload.pairingType === 'PROMPT') {
-        setStatus('Accept on TV screenâ¦', 'pairing');
-        return;
+    };
+    if (clientKey) payload['client-key'] = clientKey;
+    ws.send(JSON.stringify({ type: 'register', id: 'register_0', payload: payload }));
+  }
+
+  function handleMsg(msg) {
+    if (msg.type === 'registered') {
+      clientKey = msg.payload['client-key'];
+      localStorage.setItem('lg_client_key', clientKey);
+      setDot('connected');
+      // Collapse setup bar on success
+      if (setupOpen) toggleSetup();
+      getInputSocket();
+      return;
+    }
+    if (msg.id === 'register_0' && msg.payload && msg.payload.pairingType === 'PROMPT') {
+      setDot('pairing');
+      return;
+    }
+    if (msg.id && pendingCbs[msg.id]) {
+      pendingCbs[msg.id](msg);
+      delete pendingCbs[msg.id];
+    }
+  }
+
+  /* ── Commands ── */
+  function send(uri, payload) {
+    if (!ws || ws.readyState !== 1) { setDot('error'); return; }
+    var id = 'req_' + (++reqId);
+    var msg = { type: 'request', id: id, uri: uri };
+    if (payload) msg.payload = payload;
+    ws.send(JSON.stringify(msg));
+  }
+
+  function sendCb(uri, payload, cb) {
+    if (!ws || ws.readyState !== 1) return;
+    var id = 'req_' + (++reqId);
+    pendingCbs[id] = cb;
+    var msg = { type: 'request', id: id, uri: uri };
+    if (payload) msg.payload = payload;
+    ws.send(JSON.stringify(msg));
+  }
+
+  function getInputSocket() {
+    sendCb('ssap://com.webos.service.networkinput/getPointerInputSocket', null, function(msg) {
+      if (msg.payload && msg.payload.socketPath) {
+        try {
+          inputWs = new WebSocket(msg.payload.socketPath);
+          inputWs.onerror = function() { inputWs = null; };
+        } catch(e) { inputWs = null; }
       }
-      if (msg.id && pendingCbs[msg.id]) {
-        pendingCbs[msg.id](msg);
-        delete pendingCbs[msg.id];
-      }
-    }
-
-    function send(uri, payload) {
-      if (!ws || ws.readyState !== 1) { setStatus('Not connected â tap Connect', 'error'); return; }
-      var id = 'req_' + (++reqId);
-      var msg = { type: 'request', id: id, uri: uri };
-      if (payload) msg.payload = payload;
-      ws.send(JSON.stringify(msg));
-    }
-
-    function sendCb(uri, payload, cb) {
-      if (!ws || ws.readyState !== 1) return;
-      var id = 'req_' + (++reqId);
-      pendingCbs[id] = cb;
-      var msg = { type: 'request', id: id, uri: uri };
-      if (payload) msg.payload = payload;
-      ws.send(JSON.stringify(msg));
-    }
-
-    function getInputSocket() {
-      sendCb('ssap://com.webos.service.networkinput/getPointerInputSocket', null, function (msg) {
-        if (msg.payload && msg.payload.socketPath) {
-          try {
-            inputWs = new WebSocket(msg.payload.socketPath);
-            inputWs.onerror = function() { inputWs = null; };
-          } catch(e) { inputWs = null; }
-        }
-      });
-    }
-
-    function key(name) {
-      if (inputWs && inputWs.readyState === 1) {
-        inputWs.send('type:button\nname:' + name + '\n\n');
-      }
-    }
-
-    function toggleMute() {
-      muteState = !muteState;
-      send('ssap://audio/setMute', { mute: muteState });
-    }
-
-    function switchHdmi(n) {
-      var ids = { 1: 'com.webos.app.hdmi1', 2: 'com.webos.app.hdmi2', 3: 'com.webos.app.hdmi3', 4: 'com.webos.app.hdmi4' };
-      send('ssap://com.webos.applicationManager/launch', { id: ids[n] || ids[1] });
-    }
-
-    function launch(appId) {
-      var map = {
-        'youtube.leanback.v4': 'youtube.leanback.v4',
-        'netflix': 'netflix',
-        'amazon': 'amazon',
-        'hotstar': 'hotstar'
-      };
-      var id = map[appId] || appId;
-      send('ssap://com.webos.applicationManager/launch', { id: id });
-    }
-
-    // Text input
-    function sendText() {
-      var val = document.getElementById('tv-text').value;
-      if (!val) return;
-      send('ssap://com.webos.service.ime/insertText', { text: val, replace: 0 });
-      document.getElementById('tv-text').value = '';
-    }
-
-    function deleteChar() {
-      send('ssap://com.webos.service.ime/deleteCharacters', { count: 1 });
-    }
-
-    function clearAllText() {
-      send('ssap://com.webos.service.ime/deleteCharacters', { count: 200 });
-    }
-
-    // Allow Enter key in text input to send
-    document.getElementById('tv-text').addEventListener('keydown', function(e) {
-      if (e.key === 'Enter') { e.preventDefault(); sendText(); }
     });
+  }
 
-    // Auto-connect if key was saved
-    if (clientKey) {
-      setTimeout(connect, 400);
+  function key(name) {
+    if (inputWs && inputWs.readyState === 1) {
+      inputWs.send('type:button\nname:' + name + '\n\n');
     }
-  </script>
+  }
+
+  function toggleMute() {
+    muteState = !muteState;
+    send('ssap://audio/setMute', { mute: muteState });
+  }
+
+  function switchHdmi(n) {
+    var ids = { 1:'com.webos.app.hdmi1', 2:'com.webos.app.hdmi2', 3:'com.webos.app.hdmi3', 4:'com.webos.app.hdmi4' };
+    send('ssap://com.webos.applicationManager/launch', { id: ids[n] || ids[1] });
+  }
+
+  function launch(appId) {
+    send('ssap://com.webos.applicationManager/launch', { id: appId });
+  }
+
+  // Auto-connect if key was saved
+  if (clientKey) { setTimeout(connect, 400); }
+</script>
 </body>
 </html>
