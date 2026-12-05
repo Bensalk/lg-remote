@@ -43,6 +43,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import android.content.Intent
+import android.net.Uri
+import androidx.compose.foundation.clickable
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -235,7 +238,22 @@ fun SettingsScreen(onBack: () -> Unit, onAddTv: () -> Unit) {
         }
 
         Section("About")
+        val ctx = LocalContext.current
+        fun openUrl(url: String) = ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
         Info("WebOS Remote ${BuildConfig.VERSION_NAME}", "Works on the same Wi-Fi as your LG webOS TV. No account needed.")
+        InfoRow("Developer", "Bensal")
+        InfoRow(
+            "Source code",
+            "github.com/Bensalk/webos-remote",
+            modifier = Modifier.clickable { openUrl("https://github.com/Bensalk/webos-remote") },
+            valueColor = Lg.Accent,
+        )
+        InfoRow(
+            "Report a bug",
+            "Open GitHub Issues",
+            modifier = Modifier.clickable { openUrl("https://github.com/Bensalk/webos-remote/issues/new") },
+            valueColor = Lg.Accent,
+        )
         Spacer(Modifier.height(24.dp))
     }
 }
@@ -281,14 +299,14 @@ private fun Info(title: String, body: String) {
 }
 
 @Composable
-private fun InfoRow(label: String, value: String) {
+private fun InfoRow(label: String, value: String, modifier: Modifier = Modifier, valueColor: androidx.compose.ui.graphics.Color = Lg.Text) {
     Row(
-        Modifier
+        modifier
             .fillMaxWidth()
             .padding(vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(label, color = Lg.Dim, fontSize = 13.sp, modifier = Modifier.width(130.dp))
-        Text(value, color = Lg.Text, fontSize = 13.sp)
+        Text(value, color = valueColor, fontSize = 13.sp)
     }
 }

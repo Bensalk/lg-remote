@@ -1,5 +1,8 @@
 # Changelog
 
+## 2.8
+- About section in Settings now shows developer name, source code link, and a Report a Bug link
+
 ## 2.7
 - Volume indicator — a pop-up overlay shows the current volume level for 2 seconds whenever you change the volume
 - Open URL on TV — tap the globe button on the remote to type a web address and open it in the TV browser
