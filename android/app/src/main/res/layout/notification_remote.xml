@@ -1,0 +1,73 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:gravity="center_vertical"
+    android:orientation="horizontal">
+    <ImageButton
+        android:id="@+id/n_power"
+        android:layout_width="0dp"
+        android:layout_height="44dp"
+        android:layout_weight="1"
+        android:background="@android:color/transparent"
+        android:padding="9dp"
+        android:scaleType="fitCenter"
+        android:tint="#FF8A8A90"
+        android:contentDescription="power"
+        android:src="@drawable/ic_power" />
+    <ImageButton
+        android:id="@+id/n_voldown"
+        android:layout_width="0dp"
+        android:layout_height="44dp"
+        android:layout_weight="1"
+        android:background="@android:color/transparent"
+        android:padding="9dp"
+        android:scaleType="fitCenter"
+        android:tint="#FF8A8A90"
+        android:contentDescription="voldown"
+        android:src="@drawable/ic_vol_down" />
+    <ImageButton
+        android:id="@+id/n_mute"
+        android:layout_width="0dp"
+        android:layout_height="44dp"
+        android:layout_weight="1"
+        android:background="@android:color/transparent"
+        android:padding="9dp"
+        android:scaleType="fitCenter"
+        android:tint="#FF8A8A90"
+        android:contentDescription="mute"
+        android:src="@drawable/ic_mute" />
+    <ImageButton
+        android:id="@+id/n_volup"
+        android:layout_width="0dp"
+        android:layout_height="44dp"
+        android:layout_weight="1"
+        android:background="@android:color/transparent"
+        android:padding="9dp"
+        android:scaleType="fitCenter"
+        android:tint="#FF8A8A90"
+        android:contentDescription="volup"
+        android:src="@drawable/ic_vol_up" />
+    <ImageButton
+        android:id="@+id/n_play"
+        android:layout_width="0dp"
+        android:layout_height="44dp"
+        android:layout_weight="1"
+        android:background="@android:color/transparent"
+        android:padding="9dp"
+        android:scaleType="fitCenter"
+        android:tint="#FF8A8A90"
+        android:contentDescription="play"
+        android:src="@drawable/ic_play" />
+    <ImageButton
+        android:id="@+id/n_pause"
+        android:layout_width="0dp"
+        android:layout_height="44dp"
+        android:layout_weight="1"
+        android:background="@android:color/transparent"
+        android:padding="9dp"
+        android:scaleType="fitCenter"
+        android:tint="#FF8A8A90"
+        android:contentDescription="pause"
+        android:src="@drawable/ic_pause" />
+</LinearLayout>
