@@ -365,7 +365,8 @@
           permissions: [
             'LAUNCH','LAUNCH_WEBAPP','APP_TO_APP','CLOSE',
             'MASTERVOLUME_READ','MASTERVOLUME_WRITE','SUBSCRIBE',
-            'CONTROL_TV_SCREEN','CONTROL_TV_STANCY	
+            'CONTROL_TV_SCREEN','CONTROL_TV_STANDBY',
+            'CONTROL_INPUT_TV_DASH'
           ],
           signatures: [{
             signatureVersion: 1,
@@ -373,7 +374,7 @@
           }]
         }
       };
-      if (clientKey) payload['client-key') = clientKey;
+      if (clientKey) payload['client-key'] = clientKey;
       ws.send(JSON.stringify({ type: 'register', id: 'register_0', payload: payload }));
     }
 
@@ -441,7 +442,7 @@
 
     function launch(appId) {
       var map = {
-        'youtube.leanback.v4': youtube.leanback.v4',
+        'youtube.leanback.v4': 'youtube.leanback.v4',
         'netflix': 'netflix',
         'amazon': 'amazon',
         'hotstar': 'hotstar'
