@@ -1,5 +1,10 @@
 # Changelog
 
+## 2.3
+- Save multiple TVs with custom names (Home, Work, Wayanad, etc.) and switch between them instantly
+- Name prompt appears after connecting to a new TV for the first time
+- Rename or delete any saved TV from the Connect screen
+
 ## 2.2
 - Renamed APK and release to WebOS Remote
 

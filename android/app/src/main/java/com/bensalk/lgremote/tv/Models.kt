@@ -28,6 +28,8 @@ data class TvState(
     val channelsLoaded: Boolean = false,
     val channelsError: String? = null,
     val currentChannelId: String? = null,
+    /** Set to the host when we just finished connecting for the first time, so the UI can prompt for a name. */
+    val promptNameForHost: String? = null,
 ) {
     val connected: Boolean get() = conn == ConnState.CONNECTED
 }

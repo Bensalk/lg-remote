@@ -107,8 +107,15 @@ object TvManager {
             }
             connection.onClosed = { onDropped(connection) }
             conn = connection
+            val isNew = saved?.clientKey == null  // first time pairing this TV
             prefs.saveTv(SavedTv(host, displayName, key, saved?.macs ?: emptyList()))
-            _state.update { it.copy(conn = ConnState.CONNECTED, message = null) }
+            _state.update {
+                it.copy(
+                    conn = ConnState.CONNECTED,
+                    message = null,
+                    promptNameForHost = if (isNew) host else null,
+                )
+            }
             scope.launch { afterConnect(connection) }
             true
         } catch (e: Exception) {
@@ -132,6 +139,16 @@ object TvManager {
             }
             _state.update { it.copy(conn = ConnState.IDLE, message = null) }
         }
+    }
+
+    fun renameTv(host: String, newName: String) {
+        prefs.tv(host)?.let { prefs.saveTv(it.copy(name = newName.trim().ifBlank { it.name })) }
+        if (_state.value.host == host) _state.update { it.copy(tvName = newName.trim().ifBlank { it.tvName }) }
+        _state.update { it.copy(promptNameForHost = null) }
+    }
+
+    fun dismissNamePrompt() {
+        _state.update { it.copy(promptNameForHost = null) }
     }
 
     fun forget(host: String) {
