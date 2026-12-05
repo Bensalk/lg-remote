@@ -1,5 +1,8 @@
 # Changelog
 
+## 2.5
+- Device information section in Settings: model number, webOS version, serial number, IP address (shown when connected)
+
 ## 2.4
 - Name picker shows chips to tap (Home, Work, Wayanad, Palakkad, etc.) instead of just typing
 - Edit the name list to add or remove your own presets

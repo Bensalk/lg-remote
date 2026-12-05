@@ -158,6 +158,22 @@ object TvManager {
     }
 
     private suspend fun afterConnect(c: TvConnection) {
+        // Device info: model, webOS version, serial number.
+        try {
+            val info = c.request("system/getSystemInfo")
+            val model = info.optString("modelName").ifBlank { null }
+            val webOs = info.optString("sdkVersion").ifBlank {
+                info.optString("firmwareVersion").ifBlank { null }
+            }
+            val board = info.optString("boardType").ifBlank { null }
+            _state.update { it.copy(deviceModel = model, deviceWebOs = webOs, deviceBoardType = board) }
+        } catch (ignored: Exception) { }
+        try {
+            val prop = c.request("com.webos.service.tv.systemproperty/getSystemInfo")
+            val serial = prop.optString("serialNumber").ifBlank { null }
+            if (serial != null) _state.update { it.copy(deviceSerial = serial) }
+        } catch (ignored: Exception) { }
+
         // Learn the TV's network address so the phone can switch it on later.
         try {
             val info = c.request("com.webos.service.connectionmanager/getinfo")

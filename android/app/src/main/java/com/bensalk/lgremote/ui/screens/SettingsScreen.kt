@@ -151,8 +151,18 @@ fun SettingsScreen(onBack: () -> Unit, onAddTv: () -> Unit) {
                 "Then connect once while the TV is on.",
         )
 
+        // Device information — only shown when connected and info is available
+        if (state.connected && (state.deviceModel != null || state.deviceWebOs != null)) {
+            Section("Device information")
+            if (state.deviceModel != null) InfoRow("Device", state.deviceModel)
+            if (state.deviceBoardType != null) InfoRow("Type", state.deviceBoardType)
+            if (state.deviceWebOs != null) InfoRow("webOS", state.deviceWebOs)
+            if (state.deviceSerial != null) InfoRow("Serial number", state.deviceSerial)
+            InfoRow("IP address", state.host ?: "—")
+        }
+
         Section("About")
-        Info("LG Remote ${BuildConfig.VERSION_NAME}", "Works on the same Wi-Fi as your LG webOS TV. No account needed.")
+        Info("WebOS Remote ${BuildConfig.VERSION_NAME}", "Works on the same Wi-Fi as your LG webOS TV. No account needed.")
         Spacer(Modifier.height(24.dp))
     }
 }
@@ -194,5 +204,18 @@ private fun Info(title: String, body: String) {
     Column(Modifier.fillMaxWidth().padding(vertical = 8.dp)) {
         Text(title, color = Lg.Text, fontSize = 15.sp)
         Text(body, color = Lg.Dim, fontSize = 12.sp)
+    }
+}
+
+@Composable
+private fun InfoRow(label: String, value: String) {
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .padding(vertical = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(label, color = Lg.Dim, fontSize = 13.sp, modifier = Modifier.width(130.dp))
+        Text(value, color = Lg.Text, fontSize = 13.sp)
     }
 }

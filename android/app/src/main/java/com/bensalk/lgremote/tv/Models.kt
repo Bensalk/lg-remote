@@ -30,6 +30,11 @@ data class TvState(
     val currentChannelId: String? = null,
     /** Set to the host when we just finished connecting for the first time, so the UI can prompt for a name. */
     val promptNameForHost: String? = null,
+    /** Device info fetched after connecting. */
+    val deviceModel: String? = null,
+    val deviceWebOs: String? = null,
+    val deviceSerial: String? = null,
+    val deviceBoardType: String? = null,
 ) {
     val connected: Boolean get() = conn == ConnState.CONNECTED
 }
