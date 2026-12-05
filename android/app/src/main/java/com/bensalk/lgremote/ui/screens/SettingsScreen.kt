@@ -227,10 +227,10 @@ fun SettingsScreen(onBack: () -> Unit, onAddTv: () -> Unit) {
         // Device information — only shown when connected and info is available
         if (state.connected && (state.deviceModel != null || state.deviceWebOs != null)) {
             Section("Device information")
-            if (state.deviceModel != null) InfoRow("Device", state.deviceModel)
-            if (state.deviceBoardType != null) InfoRow("Type", state.deviceBoardType)
-            if (state.deviceWebOs != null) InfoRow("webOS", state.deviceWebOs)
-            if (state.deviceSerial != null) InfoRow("Serial number", state.deviceSerial)
+            state.deviceModel?.let { InfoRow("Device", it) }
+            state.deviceBoardType?.let { InfoRow("Type", it) }
+            state.deviceWebOs?.let { InfoRow("webOS", it) }
+            state.deviceSerial?.let { InfoRow("Serial number", it) }
             InfoRow("IP address", state.host ?: "—")
         }
 

@@ -241,6 +241,7 @@ fun ConnectScreen(onBack: (() -> Unit)?) {
     }
 }
 
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
 private fun NameDialog(
     title: String,

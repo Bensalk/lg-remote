@@ -31,7 +31,6 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.mutableStateSetOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -49,7 +48,7 @@ import com.bensalk.lgremote.ui.theme.Lg
 fun ChannelsScreen() {
     val state by TvManager.state.collectAsState()
     var query by remember { mutableStateOf("") }
-    val favourites = remember { mutableStateSetOf<String>().also { it.addAll(TvManager.favouriteChannels()) } }
+    var favourites by remember { mutableStateOf(TvManager.favouriteChannels().toSet()) }
 
     LaunchedEffect(state.connected) {
         if (state.connected && !state.channelsLoaded) TvManager.loadChannels()
@@ -104,7 +103,7 @@ fun ChannelsScreen() {
             items(favChannels, key = { "fav_" + it.id }) { channel ->
                 ChannelRow(channel, channel.id == state.currentChannelId, true) {
                     val nowFav = TvManager.toggleFavouriteChannel(channel.id)
-                    if (nowFav) favourites.add(channel.id) else favourites.remove(channel.id)
+                    favourites = if (nowFav) favourites + channel.id else favourites - channel.id
                 }
             }
             item { Text("All channels", color = Lg.Accent, fontSize = 13.sp,
@@ -113,7 +112,7 @@ fun ChannelsScreen() {
         items(channels, key = { "ch_" + it.id }) { channel ->
             ChannelRow(channel, channel.id == state.currentChannelId, channel.id in favourites) {
                 val nowFav = TvManager.toggleFavouriteChannel(channel.id)
-                if (nowFav) favourites.add(channel.id) else favourites.remove(channel.id)
+                favourites = if (nowFav) favourites + channel.id else favourites - channel.id
             }
         }
     }
