@@ -90,7 +90,6 @@ fun ConnectScreen(onBack: (() -> Unit)?) {
         val currentName = saved.firstOrNull { it.host == promptHost }?.name ?: promptHost
         NameDialog(
             title = "Name this TV",
-            hint = "e.g. Home, Work, Wayanad",
             initial = currentName,
             onSave = { name -> TvManager.renameTv(promptHost, name) },
             onDismiss = { TvManager.dismissNamePrompt() },
@@ -101,7 +100,6 @@ fun ConnectScreen(onBack: (() -> Unit)?) {
     renamingTv?.let { tv ->
         NameDialog(
             title = "Rename TV",
-            hint = "e.g. Home, Work, Wayanad",
             initial = tv.name,
             onSave = { name -> TvManager.renameTv(tv.host, name); renamingTv = null },
             onDismiss = { renamingTv = null },
@@ -246,42 +244,166 @@ fun ConnectScreen(onBack: (() -> Unit)?) {
 @Composable
 private fun NameDialog(
     title: String,
-    hint: String,
     initial: String,
     onSave: (String) -> Unit,
     onDismiss: () -> Unit,
 ) {
+    val context = LocalContext.current
     var name by remember { mutableStateOf(initial) }
+    var presets by remember { mutableStateOf(TvManager.prefs.presetNames()) }
+    var showManage by remember { mutableStateOf(false) }
     val focusRequester = remember { FocusRequester() }
     LaunchedEffect(Unit) { focusRequester.requestFocus() }
+
+    if (showManage) {
+        ManagePresetsDialog(
+            presets = presets,
+            onUpdate = { updated ->
+                TvManager.prefs.savePresetNames(updated)
+                presets = updated
+            },
+            onDismiss = { showManage = false },
+        )
+        return
+    }
 
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(title, color = Lg.Text) },
         text = {
-            OutlinedTextField(
-                value = name,
-                onValueChange = { name = it },
-                placeholder = { Text(hint, color = Lg.Faint) },
-                singleLine = true,
-                keyboardOptions = KeyboardOptions(
-                    capitalization = KeyboardCapitalization.Words,
-                    imeAction = ImeAction.Done,
-                ),
-                keyboardActions = KeyboardActions(onDone = { if (name.isNotBlank()) onSave(name) }),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .focusRequester(focusRequester),
-            )
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                // Chips row
+                androidx.compose.foundation.layout.FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    presets.forEach { preset ->
+                        val selected = name == preset
+                        androidx.compose.material3.FilterChip(
+                            selected = selected,
+                            onClick = { name = preset },
+                            label = { Text(preset, fontSize = 13.sp) },
+                            colors = androidx.compose.material3.FilterChipDefaults.filterChipColors(
+                                selectedContainerColor = Lg.Accent,
+                                selectedLabelColor = Lg.Text,
+                                containerColor = Lg.Key,
+                                labelColor = Lg.Dim,
+                            ),
+                        )
+                    }
+                    // Edit list chip
+                    androidx.compose.material3.FilterChip(
+                        selected = false,
+                        onClick = { showManage = true },
+                        label = { Text("Edit list…", fontSize = 13.sp) },
+                        leadingIcon = { Icon(Icons.Filled.Edit, null, modifier = Modifier.size(14.dp)) },
+                        colors = androidx.compose.material3.FilterChipDefaults.filterChipColors(
+                            containerColor = Lg.Surface,
+                            labelColor = Lg.Dim,
+                            iconColor = Lg.Dim,
+                        ),
+                    )
+                }
+                // Custom text field
+                OutlinedTextField(
+                    value = name,
+                    onValueChange = { name = it },
+                    placeholder = { Text("Or type a custom name", color = Lg.Faint) },
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(
+                        capitalization = KeyboardCapitalization.Words,
+                        imeAction = ImeAction.Done,
+                    ),
+                    keyboardActions = KeyboardActions(onDone = { if (name.isNotBlank()) onSave(name) }),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .focusRequester(focusRequester),
+                )
+            }
         },
         confirmButton = {
-            TextButton(
-                onClick = { onSave(name) },
-                enabled = name.isNotBlank(),
-            ) { Text("Save", color = Lg.Accent) }
+            TextButton(onClick = { onSave(name) }, enabled = name.isNotBlank()) {
+                Text("Save", color = Lg.Accent)
+            }
         },
         dismissButton = {
             TextButton(onClick = onDismiss) { Text("Skip", color = Lg.Dim) }
+        },
+        containerColor = Lg.Surface,
+    )
+}
+
+@Composable
+private fun ManagePresetsDialog(
+    presets: List<String>,
+    onUpdate: (List<String>) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    var list by remember { mutableStateOf(presets) }
+    var newName by remember { mutableStateOf("") }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Edit name list", color = Lg.Text) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                list.forEach { item ->
+                    Row(
+                        Modifier
+                            .fillMaxWidth()
+                            .background(Lg.Key, RoundedCornerShape(10.dp))
+                            .padding(start = 14.dp, top = 4.dp, bottom = 4.dp, end = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(item, color = Lg.Text, modifier = Modifier.weight(1f))
+                        IconButton(onClick = {
+                            val updated = list - item
+                            list = updated
+                            onUpdate(updated)
+                        }) {
+                            Icon(Icons.Filled.Delete, "Remove", tint = Lg.Dim, modifier = Modifier.size(18.dp))
+                        }
+                    }
+                }
+                // Add new
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    OutlinedTextField(
+                        value = newName,
+                        onValueChange = { newName = it },
+                        placeholder = { Text("New name", color = Lg.Faint) },
+                        singleLine = true,
+                        keyboardOptions = KeyboardOptions(
+                            capitalization = KeyboardCapitalization.Words,
+                            imeAction = ImeAction.Done,
+                        ),
+                        keyboardActions = KeyboardActions(onDone = {
+                            if (newName.isNotBlank() && newName !in list) {
+                                val updated = list + newName.trim()
+                                list = updated
+                                onUpdate(updated)
+                                newName = ""
+                            }
+                        }),
+                        modifier = Modifier.weight(1f),
+                    )
+                    Spacer(Modifier.width(8.dp))
+                    Button(
+                        onClick = {
+                            if (newName.isNotBlank() && newName !in list) {
+                                val updated = list + newName.trim()
+                                list = updated
+                                onUpdate(updated)
+                                newName = ""
+                            }
+                        },
+                        enabled = newName.isNotBlank(),
+                        colors = ButtonDefaults.buttonColors(containerColor = Lg.Accent),
+                    ) { Text("Add") }
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = onDismiss) { Text("Done", color = Lg.Accent) }
         },
         containerColor = Lg.Surface,
     )

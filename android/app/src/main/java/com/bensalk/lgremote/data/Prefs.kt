@@ -79,6 +79,22 @@ class Prefs(context: Context) {
 
     fun currentTv(): SavedTv? = currentHost?.let { tv(it) }
 
+    // ── Preset TV names ───────────────────────────────────────────────────────
+
+    fun presetNames(): List<String> {
+        val raw = sp.getString("presetNames", null)
+        return if (raw != null) raw.split('\n').filter { it.isNotBlank() }
+        else DEFAULT_PRESET_NAMES
+    }
+
+    fun savePresetNames(names: List<String>) {
+        sp.edit().putString("presetNames", names.joinToString("\n")).apply()
+    }
+
+    companion object {
+        val DEFAULT_PRESET_NAMES = listOf("Home", "Work", "Bedroom", "Living Room", "Wayanad", "Palakkad")
+    }
+
     fun settings(): UiSettings = UiSettings(
         haptics = sp.getBoolean("haptics", true),
         volumeKeys = sp.getBoolean("volumeKeys", true),

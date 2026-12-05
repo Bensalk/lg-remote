@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.4
+- Name picker shows chips to tap (Home, Work, Wayanad, Palakkad, etc.) instead of just typing
+- Edit the name list to add or remove your own presets
+
 ## 2.3
 - Save multiple TVs with custom names (Home, Work, Wayanad, etc.) and switch between them instantly
 - Name prompt appears after connecting to a new TV for the first time
