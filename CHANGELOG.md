@@ -1,5 +1,8 @@
 # Changelog
 
+## 2.1
+- Renamed app to WebOS Remote
+
 ## 2.0
 - Completely new app, rebuilt as a real Android app. The old web page version is gone.
 - Fixed connecting and pairing, so it now works with newer LG TVs that only accept secure connections
