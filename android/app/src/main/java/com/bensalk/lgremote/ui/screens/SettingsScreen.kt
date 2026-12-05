@@ -1,0 +1,198 @@
+package com.bensalk.lgremote.ui.screens
+
+import android.Manifest
+import android.os.Build
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderDefaults
+import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.bensalk.lgremote.BuildConfig
+import com.bensalk.lgremote.extras.RemoteNotification
+import com.bensalk.lgremote.tv.TvManager
+import com.bensalk.lgremote.ui.theme.Lg
+
+@Composable
+fun SettingsScreen(onBack: () -> Unit, onAddTv: () -> Unit) {
+    val context = LocalContext.current
+    val settings by TvManager.settings.collectAsState()
+    val state by TvManager.state.collectAsState()
+    var tvListVersion by remember { mutableIntStateOf(0) }
+    val tvs = remember(tvListVersion, state.host, state.conn) { TvManager.savedTvs() }
+
+    val notificationPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        TvManager.updateSettings { it.copy(notificationRemote = granted) }
+    }
+
+    Column(
+        Modifier
+            .fillMaxSize()
+            .background(Lg.Bg)
+            .verticalScroll(rememberScrollState())
+            .padding(16.dp),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back", tint = Lg.Text) }
+            Text("Settings", color = Lg.Text, fontSize = 22.sp, fontWeight = FontWeight.Bold)
+        }
+
+        Section("Your TVs")
+        tvs.forEach { tv ->
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .padding(vertical = 3.dp)
+                    .background(Lg.Surface, RoundedCornerShape(14.dp))
+                    .clickable { TvManager.connect(tv.host, tv.name) }
+                    .padding(start = 16.dp, top = 6.dp, bottom = 6.dp, end = 4.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Column(Modifier.weight(1f)) {
+                    Text(tv.name, color = Lg.Text, fontSize = 15.sp)
+                    Text(
+                        if (tv.host == state.host) "${tv.host}  ·  in use" else tv.host,
+                        color = if (tv.host == state.host) Lg.Accent else Lg.Dim,
+                        fontSize = 12.sp,
+                    )
+                }
+                IconButton(onClick = {
+                    TvManager.forget(tv.host)
+                    tvListVersion++
+                }) { Icon(Icons.Filled.Delete, "Forget ${tv.name}", tint = Lg.Dim) }
+            }
+        }
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .padding(vertical = 3.dp)
+                .background(Lg.Surface, RoundedCornerShape(14.dp))
+                .clickable(onClick = onAddTv)
+                .padding(16.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Icon(Icons.Filled.Add, null, tint = Lg.Accent)
+            Spacer(Modifier.width(10.dp))
+            Text("Add another TV", color = Lg.Accent, fontSize = 15.sp)
+        }
+
+        Section("Controls")
+        Toggle("Vibrate on button press", null, settings.haptics) { on ->
+            TvManager.updateSettings { it.copy(haptics = on) }
+        }
+        Toggle(
+            "Phone volume buttons control the TV",
+            "Works while this app is open and connected.",
+            settings.volumeKeys,
+        ) { on -> TvManager.updateSettings { it.copy(volumeKeys = on) } }
+
+        Text("Pointer speed", color = Lg.Text, fontSize = 15.sp, modifier = Modifier.padding(top = 14.dp))
+        Slider(
+            value = settings.pointerSpeed,
+            onValueChange = { v -> TvManager.updateSettings { it.copy(pointerSpeed = v) } },
+            valueRange = 0.5f..3f,
+            colors = SliderDefaults.colors(thumbColor = Lg.Accent, activeTrackColor = Lg.Accent),
+        )
+
+        Section("Remote outside the app")
+        Toggle(
+            "Remote in notification bar",
+            "Power, volume, mute, play and pause from the notification shade.",
+            settings.notificationRemote,
+        ) { on ->
+            if (on && !RemoteNotification.canPost(context) && Build.VERSION.SDK_INT >= 33) {
+                notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
+            } else {
+                TvManager.updateSettings { it.copy(notificationRemote = on) }
+            }
+        }
+        Info(
+            "Home-screen widget",
+            "Long-press your home screen → Widgets → LG Remote, and drag it onto the screen.",
+        )
+
+        Section("Turning the TV on")
+        Info(
+            "Switch the TV on from the phone",
+            "On the TV, turn on \"Mobile TV On\" (also called \"Turn on via Wi-Fi\"). " +
+                "It's in the TV's settings under General or Connection, depending on the model. " +
+                "Then connect once while the TV is on.",
+        )
+
+        Section("About")
+        Info("LG Remote ${BuildConfig.VERSION_NAME}", "Works on the same Wi-Fi as your LG webOS TV. No account needed.")
+        Spacer(Modifier.height(24.dp))
+    }
+}
+
+@Composable
+private fun Section(title: String) {
+    Text(
+        title,
+        color = Lg.Accent,
+        fontSize = 13.sp,
+        fontWeight = FontWeight.SemiBold,
+        modifier = Modifier.padding(top = 24.dp, bottom = 8.dp),
+    )
+}
+
+@Composable
+private fun Toggle(title: String, subtitle: String?, checked: Boolean, onChange: (Boolean) -> Unit) {
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .clickable { onChange(!checked) }
+            .padding(vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text(title, color = Lg.Text, fontSize = 15.sp)
+            if (subtitle != null) Text(subtitle, color = Lg.Dim, fontSize = 12.sp)
+        }
+        Switch(
+            checked = checked,
+            onCheckedChange = onChange,
+            colors = SwitchDefaults.colors(checkedTrackColor = Lg.Red),
+        )
+    }
+}
+
+@Composable
+private fun Info(title: String, body: String) {
+    Column(Modifier.fillMaxWidth().padding(vertical = 8.dp)) {
+        Text(title, color = Lg.Text, fontSize = 15.sp)
+        Text(body, color = Lg.Dim, fontSize = 12.sp)
+    }
+}

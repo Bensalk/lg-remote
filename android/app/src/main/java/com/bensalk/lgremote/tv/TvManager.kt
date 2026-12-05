@@ -1,0 +1,481 @@
+package com.bensalk.lgremote.tv
+
+import android.content.Context
+import com.bensalk.lgremote.data.Prefs
+import com.bensalk.lgremote.data.SavedTv
+import com.bensalk.lgremote.data.UiSettings
+import com.bensalk.lgremote.extras.RemoteNotification
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.TimeoutCancellationException
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharedFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import org.json.JSONArray
+import org.json.JSONObject
+import java.io.IOException
+
+/** Holds the connection to the current TV and offers every remote command. */
+object TvManager {
+
+    private lateinit var appContext: Context
+    lateinit var prefs: Prefs
+        private set
+
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val connectMutex = Mutex()
+
+    private val _state = MutableStateFlow(TvState())
+    val state: StateFlow<TvState> = _state
+
+    private val _settings = MutableStateFlow(UiSettings())
+    val settings: StateFlow<UiSettings> = _settings
+
+    private val _events = MutableSharedFlow<String>(extraBufferCapacity = 8)
+
+    /** Short messages to show the user ("Can't reach the TV" etc.). */
+    val events: SharedFlow<String> = _events
+
+    @Volatile private var conn: TvConnection? = null
+    @Volatile private var initialized = false
+
+    fun init(context: Context) {
+        if (initialized) return
+        synchronized(this) {
+            if (initialized) return
+            appContext = context.applicationContext
+            prefs = Prefs(appContext)
+            _settings.value = prefs.settings()
+            prefs.currentTv()?.let { tv -> _state.value = TvState(host = tv.host, tvName = tv.name) }
+            initialized = true
+        }
+    }
+
+    fun savedTvs(): List<SavedTv> = prefs.tvs()
+
+    private fun say(message: String) {
+        _events.tryEmit(message)
+    }
+
+    // ---------------------------------------------------------------- connection
+
+    fun connect(host: String, name: String? = null) {
+        scope.launch { connectNow(host.trim(), name) }
+    }
+
+    /** Reconnect to the last TV if we're not connected (used when the app comes back). */
+    fun autoConnect() {
+        val s = _state.value
+        if (s.conn == ConnState.CONNECTING || s.conn == ConnState.PAIRING) return
+        if (conn?.isOpen == true) return
+        val host = prefs.currentHost ?: return
+        connect(host)
+    }
+
+    fun reconnect() {
+        val host = prefs.currentHost ?: return
+        scope.launch {
+            connectMutex.withLock {
+                conn?.close()
+                conn = null
+            }
+            connectNow(host, null)
+        }
+    }
+
+    private suspend fun connectNow(host: String, name: String?): Boolean = connectMutex.withLock {
+        conn?.let { if (it.isOpen && it.host == host) return@withLock true }
+        conn?.close()
+        conn = null
+
+        val saved = prefs.tv(host)
+        val displayName = name ?: saved?.name ?: "LG TV"
+        prefs.currentHost = host
+        _state.value = TvState(conn = ConnState.CONNECTING, host = host, tvName = displayName)
+
+        val connection = TvConnection(Http.socketClient, host)
+        try {
+            val key = connection.connect(saved?.clientKey) {
+                _state.update { it.copy(conn = ConnState.PAIRING) }
+            }
+            connection.onClosed = { onDropped(connection) }
+            conn = connection
+            prefs.saveTv(SavedTv(host, displayName, key, saved?.macs ?: emptyList()))
+            _state.update { it.copy(conn = ConnState.CONNECTED, message = null) }
+            scope.launch { afterConnect(connection) }
+            true
+        } catch (e: Exception) {
+            connection.close()
+            _state.update { it.copy(conn = ConnState.FAILED, message = friendly(e)) }
+            false
+        }
+    }
+
+    private fun onDropped(connection: TvConnection) {
+        if (conn !== connection) return
+        conn = null
+        _state.update { it.copy(conn = ConnState.IDLE, message = "Disconnected from the TV") }
+    }
+
+    fun disconnect() {
+        scope.launch {
+            connectMutex.withLock {
+                conn?.close()
+                conn = null
+            }
+            _state.update { it.copy(conn = ConnState.IDLE, message = null) }
+        }
+    }
+
+    fun forget(host: String) {
+        if (_state.value.host == host) disconnect()
+        prefs.removeTv(host)
+        if (prefs.currentHost == null) _state.value = TvState()
+    }
+
+    private suspend fun afterConnect(c: TvConnection) {
+        // Learn the TV's network address so the phone can switch it on later.
+        try {
+            val info = c.request("com.webos.service.connectionmanager/getinfo")
+            val macs = listOf("wiredInfo", "wifiInfo").mapNotNull { key ->
+                info.optJSONObject(key)?.optString("macAddress")?.takeIf { WakeOnLan.parseMac(it) != null }
+            }
+            if (macs.isNotEmpty()) prefs.tv(c.host)?.let { prefs.saveTv(it.copy(macs = macs)) }
+        } catch (ignored: Exception) {
+        }
+
+        c.subscribe("audio/getVolume") { p ->
+            val status = p.optJSONObject("volumeStatus") ?: p
+            val volume = status.optInt("volume", -1)
+            val muted = when {
+                status.has("muteStatus") -> status.optBoolean("muteStatus")
+                status.has("mute") -> status.optBoolean("mute")
+                else -> null
+            }
+            _state.update { s -> s.copy(volume = if (volume >= 0) volume else s.volume, muted = muted ?: s.muted) }
+        }
+        c.subscribe("audio/getStatus") { p ->
+            if (p.has("mute")) _state.update { it.copy(muted = p.optBoolean("mute")) }
+        }
+        c.subscribe("com.webos.applicationManager/getForegroundAppInfo") { p ->
+            val id = p.optString("appId")
+            _state.update { it.copy(foregroundAppId = id.ifBlank { null }) }
+        }
+        loadApps(c)
+        loadInputs(c)
+        try {
+            c.ensurePointer()
+        } catch (ignored: Exception) {
+        }
+        refreshNotification()
+    }
+
+    // ---------------------------------------------------------------- lists
+
+    fun refreshApps() {
+        scope.launch { conn?.let { loadApps(it) } }
+    }
+
+    fun refreshInputs() {
+        scope.launch { conn?.let { loadInputs(it) } }
+    }
+
+    private suspend fun loadApps(c: TvConnection) {
+        try {
+            val array = c.request("com.webos.applicationManager/listLaunchPoints")
+                .optJSONArray("launchPoints") ?: JSONArray()
+            val apps = (0 until array.length()).mapNotNull { array.optJSONObject(it) }.map { o ->
+                TvApp(
+                    id = o.optString("id"),
+                    title = o.optString("title"),
+                    icon = o.optString("largeIcon").ifBlank { o.optString("icon") }.ifBlank { null },
+                )
+            }.filter { it.id.isNotBlank() && it.title.isNotBlank() }
+            _state.update { it.copy(apps = apps) }
+        } catch (ignored: Exception) {
+        }
+    }
+
+    private suspend fun loadInputs(c: TvConnection) {
+        try {
+            val array = c.request("tv/getExternalInputList").optJSONArray("devices") ?: JSONArray()
+            val inputs = (0 until array.length()).mapNotNull { array.optJSONObject(it) }.map { o ->
+                TvInput(
+                    id = o.optString("id"),
+                    label = o.optString("label").ifBlank { o.optString("id") },
+                    appId = o.optString("appId").ifBlank { null },
+                    connected = o.optBoolean("connected", false),
+                    icon = o.optString("icon").ifBlank { null },
+                )
+            }.filter { it.id.isNotBlank() }
+            _state.update { it.copy(inputs = inputs) }
+        } catch (ignored: Exception) {
+        }
+    }
+
+    fun loadChannels() = cmd { c ->
+        try {
+            val array = c.request("tv/getChannelList", timeoutMs = 15_000)
+                .optJSONArray("channelList") ?: JSONArray()
+            val channels = (0 until array.length()).mapNotNull { array.optJSONObject(it) }.map { o ->
+                TvChannel(
+                    id = o.optString("channelId"),
+                    number = o.optString("channelNumber"),
+                    name = o.optString("channelName"),
+                )
+            }.filter { it.id.isNotBlank() }
+            val current = try {
+                c.request("tv/getCurrentChannel").optString("channelId").ifBlank { null }
+            } catch (ignored: Exception) {
+                null
+            }
+            _state.update {
+                it.copy(channels = channels, channelsLoaded = true, channelsError = null, currentChannelId = current)
+            }
+        } catch (e: Exception) {
+            _state.update {
+                it.copy(
+                    channelsLoaded = true,
+                    channelsError = "No TV channels found. Channels need an aerial or cable connected to the TV.",
+                )
+            }
+        }
+    }
+
+    // ---------------------------------------------------------------- command plumbing
+
+    private fun cmd(action: suspend (TvConnection) -> Unit) {
+        scope.launch { exec(action) }
+    }
+
+    private suspend fun exec(action: suspend (TvConnection) -> Unit): Boolean {
+        var c = conn?.takeIf { it.isOpen }
+        if (c == null) {
+            val host = prefs.currentHost
+            if (host == null) {
+                say("Choose your TV first")
+                return false
+            }
+            if (!connectNow(host, null)) {
+                _state.value.message?.let { say(it) }
+                return false
+            }
+            c = conn ?: return false
+        }
+        return try {
+            action(c)
+            true
+        } catch (e: Exception) {
+            say(friendly(e))
+            false
+        }
+    }
+
+    private fun friendly(e: Throwable): String = when (e) {
+        is TvCommandException -> e.message ?: "The TV refused that"
+        is TimeoutCancellationException -> "The TV didn't answer in time"
+        is IOException -> "Can't reach the TV. Check it's on and on the same Wi-Fi as this phone."
+        else -> e.message ?: "Something went wrong"
+    }
+
+    // ---------------------------------------------------------------- remote keys
+
+    /** A Magic Remote button, e.g. "UP", "ENTER", "BACK", "HOME", "1". */
+    fun button(name: String) = cmd { c ->
+        if (!c.button(name)) fallback(c, name)
+    }
+
+    private suspend fun fallback(c: TvConnection, name: String) {
+        when (name) {
+            "VOLUMEUP" -> c.request("audio/volumeUp")
+            "VOLUMEDOWN" -> c.request("audio/volumeDown")
+            "CHANNELUP" -> c.request("tv/channelUp")
+            "CHANNELDOWN" -> c.request("tv/channelDown")
+            "PLAY" -> c.request("media.controls/play")
+            "PAUSE" -> c.request("media.controls/pause")
+            "STOP" -> c.request("media.controls/stop")
+            "REWIND" -> c.request("media.controls/rewind")
+            "FASTFORWARD" -> c.request("media.controls/fastForward")
+            "ENTER" -> c.request("com.webos.service.ime/sendEnterKey")
+            else -> throw TvCommandException("That button isn't available right now")
+        }
+    }
+
+    fun volumeUp() = cmd { c -> c.request("audio/volumeUp") }
+    fun volumeDown() = cmd { c -> c.request("audio/volumeDown") }
+    fun toggleMute() = cmd { c ->
+        val mute = !_state.value.muted
+        c.request("audio/setMute", JSONObject().put("mute", mute))
+        _state.update { it.copy(muted = mute) }
+    }
+
+    fun channelUp() = cmd { c -> c.request("tv/channelUp") }
+    fun channelDown() = cmd { c -> c.request("tv/channelDown") }
+
+    fun play() = button("PLAY")
+    fun pause() = button("PAUSE")
+
+    fun launch(appId: String) = cmd { c -> c.request("system.launcher/launch", JSONObject().put("id", appId)) }
+
+    fun switchInput(input: TvInput) = cmd { c ->
+        try {
+            c.request("tv/switchInput", JSONObject().put("inputId", input.id))
+        } catch (e: TvCommandException) {
+            val app = input.appId ?: throw e
+            c.request("system.launcher/launch", JSONObject().put("id", app))
+        }
+    }
+
+    fun openChannel(channel: TvChannel) = cmd { c ->
+        c.request("tv/openChannel", JSONObject().put("channelId", channel.id))
+        _state.update { it.copy(currentChannelId = channel.id) }
+    }
+
+    // ---------------------------------------------------------------- power
+
+    fun powerToggle() {
+        if (conn?.isOpen == true) powerOff() else powerOn()
+    }
+
+    fun powerOff() = cmd { c -> c.request("system/turnOff") }
+
+    fun powerOn() {
+        scope.launch {
+            val tv = prefs.currentTv()
+            if (tv == null) {
+                say("Choose your TV first")
+                return@launch
+            }
+            if (tv.macs.isEmpty()) {
+                say("Connect once while the TV is on, then the phone can switch it on.")
+                return@launch
+            }
+            WakeOnLan.wake(tv.macs, tv.host)
+            say("Switching the TV on…")
+            repeat(8) {
+                delay(2_500)
+                if (connectNow(tv.host, null)) return@launch
+            }
+            say("The TV didn't wake up. Turn on \"Mobile TV On\" in the TV's settings.")
+        }
+    }
+
+    fun screenOff() = cmd { c ->
+        try {
+            c.request("com.webos.service.tvpower/power/turnOffScreen")
+        } catch (ignored: Exception) {
+            c.request("com.webos.service.tv.power/turnOffScreen", JSONObject().put("standbyMode", "active"))
+        }
+        say("Screen off. Press any button to turn it back on.")
+    }
+
+    fun screenOn() = cmd { c ->
+        try {
+            c.request("com.webos.service.tvpower/power/turnOnScreen")
+        } catch (ignored: Exception) {
+            c.request("com.webos.service.tv.power/turnOnScreen", JSONObject().put("standbyMode", "active"))
+        }
+    }
+
+    // ---------------------------------------------------------------- keyboard
+
+    fun insertText(text: String) {
+        if (text.isEmpty()) return
+        cmd { c -> c.request("com.webos.service.ime/insertText", JSONObject().put("text", text).put("replace", 0)) }
+    }
+
+    fun deleteChars(count: Int) {
+        if (count <= 0) return
+        cmd { c -> c.request("com.webos.service.ime/deleteCharacters", JSONObject().put("count", count)) }
+    }
+
+    fun sendEnter() = cmd { c ->
+        try {
+            c.request("com.webos.service.ime/sendEnterKey")
+        } catch (ignored: Exception) {
+            c.button("ENTER")
+        }
+    }
+
+    // ---------------------------------------------------------------- pointer
+
+    fun move(dx: Int, dy: Int) {
+        if (dx == 0 && dy == 0) return
+        pointerSend("type:move\ndx:$dx\ndy:$dy\ndown:0\n\n")
+    }
+
+    fun click() = pointerSend("type:click\n\n")
+
+    fun scroll(dy: Int) {
+        if (dy == 0) return
+        pointerSend("type:scroll\ndx:0\ndy:$dy\n\n")
+    }
+
+    private fun pointerSend(text: String) {
+        val c = conn
+        if (c != null && c.pointerSend(text)) return
+        cmd { live -> if (live.ensurePointer()) live.pointerSend(text) }
+    }
+
+    // ---------------------------------------------------------------- widget / notification
+
+    /** Runs a command for the widget or notification, connecting first if needed. */
+    suspend fun runQuick(command: String) {
+        when (command) {
+            "power" -> {
+                if (conn?.isOpen == true || connectNow(prefs.currentHost ?: return, null)) {
+                    exec { c -> c.request("system/turnOff") }
+                } else {
+                    powerOn()
+                }
+            }
+            "volup" -> exec { c -> c.request("audio/volumeUp") }
+            "voldown" -> exec { c -> c.request("audio/volumeDown") }
+            "mute" -> exec { c ->
+                val mute = !_state.value.muted
+                c.request("audio/setMute", JSONObject().put("mute", mute))
+                _state.update { it.copy(muted = mute) }
+            }
+            "chup" -> exec { c -> c.request("tv/channelUp") }
+            "chdown" -> exec { c -> c.request("tv/channelDown") }
+            "up" -> exec { c -> if (!c.button("UP")) fallback(c, "UP") }
+            "down" -> exec { c -> if (!c.button("DOWN")) fallback(c, "DOWN") }
+            "left" -> exec { c -> if (!c.button("LEFT")) fallback(c, "LEFT") }
+            "right" -> exec { c -> if (!c.button("RIGHT")) fallback(c, "RIGHT") }
+            "ok" -> exec { c -> if (!c.button("ENTER")) fallback(c, "ENTER") }
+            "back" -> exec { c -> if (!c.button("BACK")) fallback(c, "BACK") }
+            "home" -> exec { c -> if (!c.button("HOME")) fallback(c, "HOME") }
+            "play" -> exec { c -> if (!c.button("PLAY")) fallback(c, "PLAY") }
+            "pause" -> exec { c -> if (!c.button("PAUSE")) fallback(c, "PAUSE") }
+        }
+    }
+
+    // ---------------------------------------------------------------- settings
+
+    fun updateSettings(change: (UiSettings) -> UiSettings) {
+        val next = change(_settings.value)
+        _settings.value = next
+        prefs.saveSettings(next)
+        refreshNotification()
+    }
+
+    fun togglePin(appId: String) = updateSettings { s ->
+        s.copy(pinnedApps = if (appId in s.pinnedApps) s.pinnedApps - appId else s.pinnedApps + appId)
+    }
+
+    fun refreshNotification() {
+        if (!initialized) return
+        if (_settings.value.notificationRemote) {
+            RemoteNotification.show(appContext, _state.value.tvName ?: "LG TV")
+        } else {
+            RemoteNotification.hide(appContext)
+        }
+    }
+}

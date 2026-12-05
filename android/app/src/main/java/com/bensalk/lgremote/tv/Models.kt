@@ -1,0 +1,38 @@
+package com.bensalk.lgremote.tv
+
+enum class ConnState { IDLE, CONNECTING, PAIRING, CONNECTED, FAILED }
+
+data class TvApp(val id: String, val title: String, val icon: String?)
+
+data class TvInput(
+    val id: String,
+    val label: String,
+    val appId: String?,
+    val connected: Boolean,
+    val icon: String?,
+)
+
+data class TvChannel(val id: String, val number: String, val name: String)
+
+data class TvState(
+    val conn: ConnState = ConnState.IDLE,
+    val host: String? = null,
+    val tvName: String? = null,
+    val message: String? = null,
+    val volume: Int? = null,
+    val muted: Boolean = false,
+    val foregroundAppId: String? = null,
+    val apps: List<TvApp> = emptyList(),
+    val inputs: List<TvInput> = emptyList(),
+    val channels: List<TvChannel> = emptyList(),
+    val channelsLoaded: Boolean = false,
+    val channelsError: String? = null,
+    val currentChannelId: String? = null,
+) {
+    val connected: Boolean get() = conn == ConnState.CONNECTED
+}
+
+data class FoundTv(val host: String, val name: String)
+
+/** The TV answered, but refused or could not do what was asked. */
+class TvCommandException(message: String) : Exception(message)

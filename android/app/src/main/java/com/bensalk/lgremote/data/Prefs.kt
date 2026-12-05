@@ -1,0 +1,100 @@
+package com.bensalk.lgremote.data
+
+import android.content.Context
+import org.json.JSONArray
+import org.json.JSONObject
+
+data class SavedTv(
+    val host: String,
+    val name: String,
+    val clientKey: String?,
+    val macs: List<String>,
+)
+
+data class UiSettings(
+    val haptics: Boolean = true,
+    val volumeKeys: Boolean = true,
+    val notificationRemote: Boolean = false,
+    val pointerSpeed: Float = 1f,
+    val pinnedApps: List<String> = DEFAULT_PINNED,
+) {
+    companion object {
+        val DEFAULT_PINNED = listOf("netflix", "amazon", "youtube.leanback.v4")
+    }
+}
+
+/** Small on-phone storage: paired TVs and settings. */
+class Prefs(context: Context) {
+
+    private val sp = context.getSharedPreferences("lgremote", Context.MODE_PRIVATE)
+
+    fun tvs(): List<SavedTv> {
+        val raw = sp.getString("tvs", null) ?: return emptyList()
+        return try {
+            val array = JSONArray(raw)
+            (0 until array.length()).mapNotNull { i ->
+                val o = array.optJSONObject(i) ?: return@mapNotNull null
+                val macs = o.optJSONArray("macs")
+                SavedTv(
+                    host = o.optString("host"),
+                    name = o.optString("name").ifBlank { o.optString("host") },
+                    clientKey = o.optString("key").ifBlank { null },
+                    macs = if (macs == null) emptyList() else (0 until macs.length()).map { macs.optString(it) },
+                )
+            }.filter { it.host.isNotBlank() }
+        } catch (ignored: Exception) {
+            emptyList()
+        }
+    }
+
+    fun tv(host: String): SavedTv? = tvs().firstOrNull { it.host == host }
+
+    fun saveTv(tv: SavedTv) {
+        val list = tvs().filterNot { it.host == tv.host } + tv
+        writeTvs(list)
+    }
+
+    fun removeTv(host: String) {
+        writeTvs(tvs().filterNot { it.host == host })
+        if (currentHost == host) currentHost = tvs().firstOrNull()?.host
+    }
+
+    private fun writeTvs(list: List<SavedTv>) {
+        val array = JSONArray()
+        list.forEach { tv ->
+            array.put(
+                JSONObject()
+                    .put("host", tv.host)
+                    .put("name", tv.name)
+                    .put("key", tv.clientKey ?: "")
+                    .put("macs", JSONArray(tv.macs)),
+            )
+        }
+        sp.edit().putString("tvs", array.toString()).apply()
+    }
+
+    var currentHost: String?
+        get() = sp.getString("current", null)
+        set(value) = sp.edit().putString("current", value).apply()
+
+    fun currentTv(): SavedTv? = currentHost?.let { tv(it) }
+
+    fun settings(): UiSettings = UiSettings(
+        haptics = sp.getBoolean("haptics", true),
+        volumeKeys = sp.getBoolean("volumeKeys", true),
+        notificationRemote = sp.getBoolean("notification", false),
+        pointerSpeed = sp.getFloat("pointerSpeed", 1f),
+        pinnedApps = sp.getString("pinned", null)?.split('\n')?.filter { it.isNotBlank() }
+            ?: UiSettings.DEFAULT_PINNED,
+    )
+
+    fun saveSettings(s: UiSettings) {
+        sp.edit()
+            .putBoolean("haptics", s.haptics)
+            .putBoolean("volumeKeys", s.volumeKeys)
+            .putBoolean("notification", s.notificationRemote)
+            .putFloat("pointerSpeed", s.pointerSpeed)
+            .putString("pinned", s.pinnedApps.joinToString("\n"))
+            .apply()
+    }
+}

@@ -1,0 +1,176 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@drawable/widget_bg"
+    android:gravity="center"
+    android:orientation="vertical"
+    android:padding="8dp">
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:gravity="center"
+        android:orientation="horizontal">
+        <ImageButton
+            android:id="@+id/w_power"
+            android:layout_width="0dp"
+            android:layout_height="46dp"
+            android:layout_weight="1"
+            android:layout_margin="3dp"
+            android:background="@drawable/widget_key_red"
+            android:padding="10dp"
+            android:scaleType="fitCenter"
+            android:contentDescription="power"
+            android:src="@drawable/ic_power" />
+        <ImageButton
+            android:id="@+id/w_mute"
+            android:layout_width="0dp"
+            android:layout_height="46dp"
+            android:layout_weight="1"
+            android:layout_margin="3dp"
+            android:background="@drawable/widget_key"
+            android:padding="10dp"
+            android:scaleType="fitCenter"
+            android:contentDescription="mute"
+            android:src="@drawable/ic_mute" />
+        <ImageButton
+            android:id="@+id/w_home"
+            android:layout_width="0dp"
+            android:layout_height="46dp"
+            android:layout_weight="1"
+            android:layout_margin="3dp"
+            android:background="@drawable/widget_key"
+            android:padding="10dp"
+            android:scaleType="fitCenter"
+            android:contentDescription="home"
+            android:src="@drawable/ic_home" />
+        <ImageButton
+            android:id="@+id/w_back"
+            android:layout_width="0dp"
+            android:layout_height="46dp"
+            android:layout_weight="1"
+            android:layout_margin="3dp"
+            android:background="@drawable/widget_key"
+            android:padding="10dp"
+            android:scaleType="fitCenter"
+            android:contentDescription="back"
+            android:src="@drawable/ic_back" />
+    </LinearLayout>
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:gravity="center"
+        android:orientation="horizontal">
+        <ImageButton
+            android:id="@+id/w_voldown"
+            android:layout_width="0dp"
+            android:layout_height="46dp"
+            android:layout_weight="1"
+            android:layout_margin="3dp"
+            android:background="@drawable/widget_key"
+            android:padding="10dp"
+            android:scaleType="fitCenter"
+            android:contentDescription="voldown"
+            android:src="@drawable/ic_vol_down" />
+        <ImageButton
+            android:id="@+id/w_up"
+            android:layout_width="0dp"
+            android:layout_height="46dp"
+            android:layout_weight="1"
+            android:layout_margin="3dp"
+            android:background="@drawable/widget_key"
+            android:padding="10dp"
+            android:scaleType="fitCenter"
+            android:contentDescription="up"
+            android:src="@drawable/ic_up" />
+        <ImageButton
+            android:id="@+id/w_volup"
+            android:layout_width="0dp"
+            android:layout_height="46dp"
+            android:layout_weight="1"
+            android:layout_margin="3dp"
+            android:background="@drawable/widget_key"
+            android:padding="10dp"
+            android:scaleType="fitCenter"
+            android:contentDescription="volup"
+            android:src="@drawable/ic_vol_up" />
+    </LinearLayout>
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:gravity="center"
+        android:orientation="horizontal">
+        <ImageButton
+            android:id="@+id/w_left"
+            android:layout_width="0dp"
+            android:layout_height="46dp"
+            android:layout_weight="1"
+            android:layout_margin="3dp"
+            android:background="@drawable/widget_key"
+            android:padding="10dp"
+            android:scaleType="fitCenter"
+            android:contentDescription="left"
+            android:src="@drawable/ic_left" />
+        <ImageButton
+            android:id="@+id/w_ok"
+            android:layout_width="0dp"
+            android:layout_height="46dp"
+            android:layout_weight="1"
+            android:layout_margin="3dp"
+            android:background="@drawable/widget_key"
+            android:padding="10dp"
+            android:scaleType="fitCenter"
+            android:contentDescription="ok"
+            android:src="@drawable/ic_ok" />
+        <ImageButton
+            android:id="@+id/w_right"
+            android:layout_width="0dp"
+            android:layout_height="46dp"
+            android:layout_weight="1"
+            android:layout_margin="3dp"
+            android:background="@drawable/widget_key"
+            android:padding="10dp"
+            android:scaleType="fitCenter"
+            android:contentDescription="right"
+            android:src="@drawable/ic_right" />
+    </LinearLayout>
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:gravity="center"
+        android:orientation="horizontal">
+        <Button
+            android:id="@+id/w_chdown"
+            android:layout_width="0dp"
+            android:layout_height="46dp"
+            android:layout_weight="1"
+            android:layout_margin="3dp"
+            android:background="@drawable/widget_key"
+            android:text="CH −"
+            android:textAllCaps="false"
+            android:textColor="#FFFFFFFF"
+            android:textSize="13sp" />
+        <ImageButton
+            android:id="@+id/w_down"
+            android:layout_width="0dp"
+            android:layout_height="46dp"
+            android:layout_weight="1"
+            android:layout_margin="3dp"
+            android:background="@drawable/widget_key"
+            android:padding="10dp"
+            android:scaleType="fitCenter"
+            android:contentDescription="down"
+            android:src="@drawable/ic_down" />
+        <Button
+            android:id="@+id/w_chup"
+            android:layout_width="0dp"
+            android:layout_height="46dp"
+            android:layout_weight="1"
+            android:layout_margin="3dp"
+            android:background="@drawable/widget_key"
+            android:text="CH +"
+            android:textAllCaps="false"
+            android:textColor="#FFFFFFFF"
+            android:textSize="13sp" />
+    </LinearLayout>
+</LinearLayout>
