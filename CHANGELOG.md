@@ -1,5 +1,8 @@
 # Changelog
 
+## 2.9
+- Theme support: choose Dark, Light, or System default (follows your phone's setting) in Settings → Controls
+
 ## 2.8
 - About section in Settings now shows developer name, source code link, and a Report a Bug link
 

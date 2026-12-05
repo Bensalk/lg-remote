@@ -11,6 +11,8 @@ data class SavedTv(
     val macs: List<String>,
 )
 
+enum class AppTheme { System, Dark, Light }
+
 data class UiSettings(
     val haptics: Boolean = true,
     val volumeKeys: Boolean = true,
@@ -19,6 +21,7 @@ data class UiSettings(
     val pinnedApps: List<String> = DEFAULT_PINNED,
     val keepScreenOn: Boolean = false,
     val landscapeTouchpad: Boolean = false,
+    val theme: AppTheme = AppTheme.System,
 ) {
     companion object {
         val DEFAULT_PINNED = listOf("netflix", "amazon", "youtube.leanback.v4")
@@ -141,6 +144,7 @@ class Prefs(context: Context) {
             ?: UiSettings.DEFAULT_PINNED,
         keepScreenOn = sp.getBoolean("keepScreenOn", false),
         landscapeTouchpad = sp.getBoolean("landscapeTouchpad", false),
+        theme = sp.getString("theme", null)?.let { runCatching { AppTheme.valueOf(it) }.getOrNull() } ?: AppTheme.System,
     )
 
     fun saveSettings(s: UiSettings) {
@@ -152,6 +156,7 @@ class Prefs(context: Context) {
             .putString("pinned", s.pinnedApps.joinToString("\n"))
             .putBoolean("keepScreenOn", s.keepScreenOn)
             .putBoolean("landscapeTouchpad", s.landscapeTouchpad)
+            .putString("theme", s.theme.name)
             .apply()
     }
 }

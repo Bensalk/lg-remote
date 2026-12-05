@@ -51,6 +51,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.bensalk.lgremote.BuildConfig
+import com.bensalk.lgremote.data.AppTheme
 import com.bensalk.lgremote.extras.RemoteNotification
 import com.bensalk.lgremote.tv.TvManager
 import com.bensalk.lgremote.ui.theme.Lg
@@ -119,6 +120,30 @@ fun SettingsScreen(onBack: () -> Unit, onAddTv: () -> Unit) {
         }
 
         Section("Controls")
+
+        // Theme
+        Text("Theme", color = Lg.Text, fontSize = 15.sp, modifier = Modifier.padding(top = 4.dp, bottom = 6.dp))
+        LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            items(AppTheme.entries) { theme ->
+                val label = when (theme) {
+                    AppTheme.System -> "System default"
+                    AppTheme.Dark -> "Dark"
+                    AppTheme.Light -> "Light"
+                }
+                FilterChip(
+                    selected = settings.theme == theme,
+                    onClick = { TvManager.updateSettings { it.copy(theme = theme) } },
+                    label = { Text(label, fontSize = 13.sp) },
+                    colors = FilterChipDefaults.filterChipColors(
+                        containerColor = Lg.Surface,
+                        labelColor = Lg.Text,
+                        selectedContainerColor = Lg.Accent,
+                        selectedLabelColor = Lg.Bg,
+                    ),
+                )
+            }
+        }
+
         Toggle("Vibrate on button press", null, settings.haptics) { on ->
             TvManager.updateSettings { it.copy(haptics = on) }
         }
